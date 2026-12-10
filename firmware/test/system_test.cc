@@ -1365,6 +1365,45 @@ static void TestStringsWaves(Module* m) {
         level[0], level[1], level[2]);
 }
 
+// --- v1.0: the slot envelope shapes DX7 notes (beta 4 report) -------------
+
+static float DxNoteTail(Module* m, float attack, float release, float* onset) {
+  Boot(m, false, false);
+  Step(m, 1200);
+  for (int i = 0; i < 3; ++i) Press(m, SWITCH_LOAD, 60);  // slot 4, DX7 piano
+  Step(m, 300);
+  m->state.slot_value[3][PARAM_ATTACK] = attack;
+  m->state.slot_value[3][PARAM_RELEASE] = release;
+  Step(m, 50);
+  m->record = true;
+  m->audio_l.clear();
+  m->trigger_gate = true;
+  Step(m, 5);
+  m->trigger_gate = false;
+  Step(m, 2995);
+  m->record = false;
+  std::vector<float> a(m->audio_l.begin(), m->audio_l.begin() + 32 * 100);
+  std::vector<float> b(m->audio_l.begin() + 32 * 400, m->audio_l.begin() + 32 * 800);
+  *onset = Db(Rms(a, 0));
+  return Db(Rms(b, 0));
+}
+
+static void TestDxEnvelope(Module* m) {
+  printf("[v1.0 DX7: the slot's attack and release shape the notes]\n");
+  float onset_short, onset_long, onset_slow;
+  float tail_short = DxNoteTail(m, 0.0f, 0.05f, &onset_short);
+  float tail_long = DxNoteTail(m, 0.0f, 0.75f, &onset_long);
+  DxNoteTail(m, 0.6f, 0.75f, &onset_slow);
+  printf("  release short: tail %.1f dB; release long: tail %.1f dB; onset %.1f vs slow attack %.1f dB\n",
+         tail_short, tail_long, onset_long, onset_slow);
+  CHECK(tail_long - tail_short > 20.0f, "a long release keeps a 5 ms trigger's note ringing (%.1f vs %.1f dB at 0.4-0.8 s)",
+        tail_long, tail_short);
+  CHECK(tail_long - onset_long > -12.0f, "long release: the note still rings at 0.4-0.8 s (%.1f dB under its onset)",
+        onset_long - tail_long);
+  CHECK(onset_long - onset_slow > 6.0f, "a slow attack fades the note in (first 100 ms %.1f vs %.1f dB)",
+        onset_slow, onset_long);
+}
+
 int main() {
   static Module m;
   TestConfig();
@@ -1382,6 +1421,7 @@ int main() {
   TestFreezeAndDelay();
   TestDx(&m);
   TestSlotEntry(&m);
+  TestDxEnvelope(&m);
   TestStringsWaves(&m);
   printf("\n%d checks, %d failures\n", checks, failures);
   return failures ? 1 : 0;

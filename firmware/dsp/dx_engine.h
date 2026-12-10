@@ -24,7 +24,12 @@
 namespace poly4 {
 
 const float kDxVelocity = 0.75f;   // fixed: no velocity input on the panel
-const float kDxGain = 0.25f;       // per voice, as in Plaits
+// Per voice. Plaits uses 0.25 for its two voices; four DX7 voices at 0.25
+// sum to peaks of 3 to 4.5 (E.PIANO 1, BRASS 1 chords), deep into the soft
+// clipper: an audibly distorted piano (beta 4). At 0.04 the sum peaks under
+// 0.7 and the clipper only catches extremes; the engine trim makes up the
+// level after it.
+const float kDxGain = 0.04f;
 
 class DxEngine {
  public:

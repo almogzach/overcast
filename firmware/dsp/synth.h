@@ -150,6 +150,7 @@ class Synth {
   int32_t gate_hold_;                    // blocks left of the minimum gate
   float held_note_[kNumVoices];          // note sent to the struck engine
   bool slot_change_release_;             // fast release until a trigger
+  float post_gain_;                      // DX7 gain after the filter
 
   float mono_[kBlockSize];
   bool last_strike_[kNumVoices];

@@ -17,10 +17,12 @@ using namespace stmlib;
 
 // DX7: one level for every patch (the patches carry their own levels, like
 // on the DX7): the median of the 96 built-in voices, from
-// poly4/test/engine_test.cc --calibrate-dx (-1.58 dB), plus 3 dB since most
-// voices decay, to sit level with the held engines. Their spread (10% to
-// 90%) is about 12 dB; the master limiter catches the loudest.
-const float kDxTrimDb = 1.42f;
+// poly4/test/engine_test.cc --calibrate-dx (13.59 dB). Their spread (10% to
+// 90%) is about 14 dB. Struck FM chords peak 10 dB over their RMS, so 9 dB
+// of it is applied after the Juno filter, whose input saturator would
+// otherwise round off the piano's attacks.
+const float kDxTrimDb = 13.59f - 9.0f;
+const float kDxPostFilterGain = 2.8184f;  // +9 dB
 
 static inline float EngineTrimDb(int engine, float timbre, float character) {
   if (engine == ENGINE_DX) {
@@ -88,6 +90,7 @@ void Synth::Init(float* ensemble_buffer, float* rotary_buffer) {
     held_note_[v] = 48.0f;
   }
   slot_change_release_ = false;
+  post_gain_ = 1.0f;
   for (int v = 0; v < kNumVoices; ++v) {
     target_[v] = pitch_[v] = 48.0f;
     voice_gain_[v] = 1.0f;
@@ -379,8 +382,13 @@ void Synth::Render(const SynthParams& p, const Config& config,
   if (any_strike) {
     gate_hold_ = kStruckMinGateBlocks;
   }
+  // The DX7 key stays down until the slot's envelope has released (to
+  // -34 dB): the patch's own envelopes play their attack and decay, and the
+  // slot's attack and release shape the note, however short the trigger
+  // (beta 4 released the key after 150 ms, which made RELEASE do nothing).
   EnvelopeStage stage = envelope_.stage();
   r.gate = p.drone || stage == ENV_STAGE_ATTACK || stage == ENV_STAGE_SUSTAIN ||
+      (stage == ENV_STAGE_RELEASE && envelope_.value() > kSilentLevel) ||
       gate_hold_ > 0;
   if (gate_hold_ > 0) --gate_hold_;
   r.bank = p.bank ? p.bank : kDxBuiltInBanks[0];
@@ -428,6 +436,20 @@ void Synth::Render(const SynthParams& p, const Config& config,
     cutoff *= FastExp2(2.0f * p.env_filter * envelope_.value());
   }
   filter_.Process(out, size, cutoff);
+
+  // DX7: the rest of the level, after the filter (ramped over the block when
+  // the engine changes; the switch itself happens at silence).
+  float post_target = engine_ == ENGINE_DX ? kDxPostFilterGain : 1.0f;
+  if (post_gain_ != post_target || post_target != 1.0f) {
+    float g = post_gain_;
+    float g_step = (post_target - post_gain_) / static_cast<float>(size);
+    for (size_t n = 0; n < size; ++n) {
+      g += g_step;
+      out[n].l *= g;
+      out[n].r *= g;
+    }
+    post_gain_ = post_target;
+  }
 }
 
 }  // namespace poly4
