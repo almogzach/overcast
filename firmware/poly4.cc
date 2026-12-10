@@ -39,7 +39,9 @@ poly4::Settings settings;
 const poly4::Config* config;
 
 // Memory: delay line in main SRAM, everything else in CCM. No malloc.
-const size_t kDelayBufferSize = 38912 * 3;  // 1.216 s of 12-bit float stereo
+// v1.0: 2048 frames shorter than v0.9 (1.216 s) to make room for the Pluck
+// engine's strings.
+const size_t kDelayBufferSize = 36864 * 3;  // 1.152 s of 12-bit float stereo
 uint8_t delay_buffer[kDelayBufferSize];
 int16_t reverb_buffer[poly4::kPlateBufferSize] __attribute__((section(".ccmdata")));
 int16_t predelay_buffer[poly4::kPredelaySize] __attribute__((section(".ccmdata")));

@@ -171,7 +171,7 @@ PARAM_DEFAULT = {
   'GLIDE': 0.0,               # off (5 ms .. 2 s when turned up)
 }
 
-ENGINE_NAMES = ['Ensemble Strings', 'Tonewheel Organ', 'Vox Choir', 'FM Glass Pad', 'DX7']
+ENGINE_NAMES = ['Ensemble Strings', 'Tonewheel Organ', 'Vox Choir', 'FM Glass Pad', 'DX7', 'Pluck']
 DX_BANK_NAMES = ['Bass and synth', 'Keys and percussion', 'Organ, pads and strings',
                  'User bank 1', 'User bank 2', 'User bank 3']
 STRINGS_WAVES = ['Saw ensemble', 'Pulse (PWM)', 'Saw + pulse']
@@ -205,11 +205,12 @@ SLOTS = [
     TIMBRE=0.35, CHARACTER=0.2, CUTOFF=cutoff(1200), CHORD=step(6, 12),      # m9
     VOICING=step(VOICING['inv2'], 8), TABLE=step(0, 4), ATTACK=0.0,
     RELEASE=release(0.25), ENV_FILTER=0.6, DRIFT=0.15)),
-  # 2 Organ: soft 8' + 4' with the slow rotary, open 6/9 swells (drone).
-  dict(engine=1, drone=1, values=dict(
-    TIMBRE=1 / 7.0, CHARACTER=0.5, CUTOFF=0.8, CHORD=step(3, 12),            # 6/9
-    VOICING=step(VOICING['open'], 8), TABLE=step(0, 4), ATTACK=attack(0.15),
-    RELEASE=release(1.0), ENV_FILTER=0.0, DRIFT=0.25)),
+  # 2 Pluck: bright strummed strings, low to high 24 ms apart (triggered;
+  # the strings ring out on their own, about 1.5 s).
+  dict(engine=5, drone=0, strum=0.3, values=dict(
+    TIMBRE=0.45, CHARACTER=0.5, CUTOFF=0.95, CHORD=step(2, 12),              # add9
+    VOICING=step(VOICING['open'], 8), TABLE=step(0, 4), ATTACK=0.0,
+    RELEASE=release(4.0), ENV_FILTER=0.0, DRIFT=0.1)),
   # 3 Choir: slow ambient pad in just intonation (drone).
   dict(engine=2, drone=1, values=dict(
     TIMBRE=0.5, CHARACTER=0.4, CUTOFF=0.85, CHORD=step(5, 12),               # just add9

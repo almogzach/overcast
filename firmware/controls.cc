@@ -36,10 +36,10 @@ static const int kCvChannel[3] = {
 // POSITION without a clock: two exponential halves, so that the dial is
 // spread evenly in musical terms. 7 o'clock 20 ms, 9 o'clock 55 ms, noon
 // 250 ms (slapback and doubling below, rhythmic echoes above), 3 o'clock
-// 600 ms, 5 o'clock 1.2 s.
+// 600 ms, 5 o'clock 1.14 s (v1.0: the delay line is 1.15 s long).
 static inline float DelayKnobSeconds(float x) {
   if (x < 0.5f) return ExpMap(2.0f * x, 0.02f, 0.25f);
-  return ExpMap(2.0f * x - 1.0f, 0.25f, 1.2f);
+  return ExpMap(2.0f * x - 1.0f, 0.25f, 1.14f);
 }
 
 // Quantizes x (0..1) into n bins with hysteresis around the previous index.
@@ -450,6 +450,7 @@ void Controls::BuildParams() {
   s.glide = EffectiveValue(PARAM_GLIDE);
   s.bank = DxBank(config_->slot_bank[current_slot]);
   s.strum = static_cast<float>(config_->slot_strum[current_slot]) * (1.0f / 255.0f);
+  s.wave = config_->slot_wave[current_slot];
 
   ChorusParams& c = params_.chorus;
   c.rate = EffectiveValue(PARAM_CHORUS_RATE);

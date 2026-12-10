@@ -95,12 +95,13 @@ enum EngineId {
   ENGINE_CHOIR,
   ENGINE_FM,
   ENGINE_DX,              // v1.0: DX7 patches (struck: own note-ons)
+  ENGINE_PLUCK,           // v1.0: plucked strings and mallets (struck)
   ENGINE_LAST
 };
 
 // Engines that play their own note-ons (strikes) instead of a held tone.
 inline bool IsStruckEngine(int engine) {
-  return engine == ENGINE_DX;
+  return engine == ENGINE_DX || engine == ENGINE_PLUCK;
 }
 
 // Strings waveform (v1.0, setup page): the saw ensemble of v0.9, Juno-style

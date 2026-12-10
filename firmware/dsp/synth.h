@@ -9,6 +9,7 @@
 #include "poly4/dsp/dsp_util.h"
 #include "poly4/dsp/engines.h"
 #include "poly4/dsp/dx_engine.h"
+#include "poly4/dsp/pluck_engine.h"
 #include "poly4/dsp/envelope.h"
 #include "poly4/dsp/juno_filter.h"
 
@@ -35,6 +36,7 @@ struct SynthParams {
   // v1.0, struck engines (DX7, Pluck).
   const uint8_t* bank;   // DX7: the slot's 32-voice bank (NULL = built-in 1)
   float strum;           // 0..1: 0 .. kStrumMaxMs between strings, low to high
+  int wave;              // Strings waveform (StringsWave)
 };
 
 // Voicing transforms (applied to the 4 ascending chord tones).
@@ -118,6 +120,7 @@ class Synth {
   ChoirEngine choir_;
   FmEngine fm_;
   DxEngine dx_;
+  PluckEngine pluck_;
   Envelope envelope_;
   JunoFilter filter_;
 

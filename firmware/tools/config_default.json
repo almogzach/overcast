@@ -509,7 +509,8 @@
   "Tonewheel Organ",
   "Vox Choir",
   "FM Glass Pad",
-  "DX7"
+  "DX7",
+  "Pluck"
  ],
  "dx_bank_names": [
   "Bass and synth",
@@ -526,7 +527,7 @@
  ],
  "slot_engine": [
   0,
-  1,
+  5,
   2,
   4
  ],
@@ -544,16 +545,16 @@
    "DRIFT": 0.15
   },
   {
-   "TIMBRE": 0.14285714285714285,
+   "TIMBRE": 0.45,
    "CHARACTER": 0.5,
-   "CUTOFF": 0.8,
-   "CHORD": 0.2916666666666667,
+   "CUTOFF": 0.95,
+   "CHORD": 0.20833333333333334,
    "VOICING": 0.6875,
    "TABLE": 0.125,
-   "ATTACK": 0.44747283625411255,
-   "RELEASE": 0.5654120103239064,
+   "ATTACK": 0.0,
+   "RELEASE": 0.8270600516195319,
    "ENV_FILTER": 0.0,
-   "DRIFT": 0.25
+   "DRIFT": 0.1
   },
   {
    "TIMBRE": 0.5,
@@ -582,7 +583,7 @@
  ],
  "slot_drone": [
   0,
-  1,
+  0,
   1,
   0
  ],
@@ -600,7 +601,7 @@
  ],
  "slot_strum": [
   0.0,
-  0.0,
+  0.3,
   0.0,
   0.0
  ],

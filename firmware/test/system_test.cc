@@ -26,7 +26,7 @@ static int checks = 0;
 
 // --- Simulated module -------------------------------------------------------
 
-static uint8_t delay_buffer[38912 * 3];
+static uint8_t delay_buffer[36864 * 3];
 static int16_t reverb_buffer[kPlateBufferSize];
 static int16_t predelay_buffer[kPredelaySize];
 static float ensemble_buffer[kEnsembleBufferSize];
@@ -185,9 +185,9 @@ static void TestBootAndLevels(Module* m) {
   CHECK(m->ui.mode() == UI_MODE_SPLASH, "splash at boot");
   Step(m, 1200);
   CHECK(m->ui.mode() == UI_MODE_NORMAL, "normal mode after the 1.1 s boot indication");
-  CHECK(!m->state.slot_drone[0] && m->state.slot_drone[1] && m->state.slot_drone[2] &&
-        !m->state.slot_drone[3], "factory slots: stab (triggered), organ and choir (drone), DX7 piano (triggered)");
-  static const int kFactoryEngine[4] = { ENGINE_STRINGS, ENGINE_ORGAN, ENGINE_CHOIR, ENGINE_DX };
+  CHECK(!m->state.slot_drone[0] && !m->state.slot_drone[1] && m->state.slot_drone[2] &&
+        !m->state.slot_drone[3], "factory slots: stab and pluck (triggered), choir (drone), DX7 piano (triggered)");
+  static const int kFactoryEngine[4] = { ENGINE_STRINGS, ENGINE_PLUCK, ENGINE_CHOIR, ENGINE_DX };
   for (int sl = 0; sl < 4; ++sl) {
     bool same = true;
     for (int p = 0; p < kNumSlotParams; ++p) {
@@ -214,17 +214,34 @@ static void TestBootAndLevels(Module* m) {
   }
   CHECK(peak > 0.99f && down_at > 0 && down_at < 150,
         "a chord change plays a stab: up in 5 ms, down to -20 dB at %d ms", down_at);
-  static const char* kName[] = { "strings", "organ", "choir", "dx7" };
+  static const char* kName[] = { "strings", "pluck", "choir", "dx7" };
   for (int sl = 0; sl < 4; ++sl) m->state.slot_drone[sl] = true;  // measure every engine
   for (int e = 0; e < 4; ++e) {
     m->record = true;
     m->audio_l.clear();
     m->peak_out = 0.0f;
     Step(m, 4000);
-    float rms = Db(Rms(m->audio_l, 32 * 1500));
+    // Struck engines ring out: their level is the first second after a
+    // trigger, once the previous slot's tails have died away; held ones, the
+    // steady part.
+    bool struck = IsStruckEngine(kFactoryEngine[e]);
+    if (struck) {
+      m->state.slot_drone[e] = false;
+      Step(m, 3000);
+      m->audio_l.clear();
+      m->peak_out = 0.0f;
+      m->trigger_gate = true;
+      Step(m, 5);
+      m->trigger_gate = false;
+      Step(m, 995);
+      m->state.slot_drone[e] = true;
+    }
+    float rms = struck ? Db(Rms(m->audio_l, 0)) : Db(Rms(m->audio_l, 32 * 1500));
     printf("  %-8s DAC level: RMS %6.1f dBFS, peak %6.1f dBFS\n", kName[e], rms,
            Db(m->peak_out));
-    CHECK(rms > -26.0f && rms < -16.0f, "%s RMS %.1f dBFS outside -26..-16", kName[e], rms);
+    // (Struck engines: the strike's first second, so a little hotter.)
+    float top = struck ? -13.0f : -16.0f;
+    CHECK(rms > -26.0f && rms < top, "%s RMS %.1f dBFS outside -26..%.0f", kName[e], rms, top);
     CHECK(Db(m->peak_out) < -3.0f, "%s peak %.1f dBFS too hot", kName[e], Db(m->peak_out));
     CHECK(!m->nonfinite, "%s non-finite output", kName[e]);
     m->record = false;
@@ -672,6 +689,7 @@ static void TestNoteTriggers(Module* m) {
   m->voct_volts = 0.0f;
   run(50);
   fired = 0;
+  m->state.slot_drone[1] = true;  // v1.0: slot 2 (Pluck) starts triggered
   Press(m, SWITCH_LOAD, 60);  // to slot 2 (drone): different chord, no trigger
   run(100);
   m->state.slot_value[1][PARAM_CHORD] = 8.5f / 12.0f;
@@ -810,7 +828,7 @@ static void TestClock(Module* m) {
   CHECK(fabsf(t_noon - 0.25f) < 0.01f, "noon = 250 ms (%.3f s)", t_noon);
   for (int i = 0; i <= 200; ++i) { m->pot[POT_POSITION] = 0.5f - 0.0025f * i; Step(m, 1); }
   Step(m, 300);
-  CHECK(t1 > 1.19f && t1 < 1.22f, "free time max ~1.2 s (%.3f s)", t1);
+  CHECK(t1 > 1.13f && t1 < 1.16f, "free time max ~1.15 s (%.3f s)", t1);
   CHECK(!m->controls.clocked(), "no clock detected without pulses");
 
   // 120 BPM clock (500 ms, 10 ms pulses, 5 V) into the POSITION jack.
@@ -880,14 +898,14 @@ static void TestButtonsAndGates(Module* m) {
   CHECK(!m->state.freeze, "FREEZE jack low: released");
   CHECK(m->state.slot == 0 && !m->state.slot_drone[0], "slot 1 starts triggered");
   Press(m, SWITCH_FREEZE, 1100);
-  CHECK(m->state.slot_drone[0] && !m->state.reverse && m->state.slot_drone[1] &&
+  CHECK(m->state.slot_drone[0] && !m->state.reverse && !m->state.slot_drone[1] &&
         m->state.slot_drone[2] && !m->state.slot_drone[3],
         "FREEZE hold 1 s: slot 1 to drone, other slots and reverse untouched");
   Press(m, SWITCH_FREEZE, 1100);
   CHECK(!m->state.slot_drone[0], "FREEZE hold again: slot 1 back to triggered");
   Press(m, SWITCH_LOAD, 60);
   Press(m, SWITCH_FREEZE, 1100);
-  CHECK(m->state.slot == 1 && !m->state.slot_drone[1] && !m->state.slot_drone[0],
+  CHECK(m->state.slot == 1 && m->state.slot_drone[1] && !m->state.slot_drone[0],
         "on slot 2, FREEZE hold switches slot 2 only");
   Press(m, SWITCH_FREEZE, 1100);
   Press(m, SWITCH_LOAD, 60); Press(m, SWITCH_LOAD, 60); Press(m, SWITCH_LOAD, 60);
@@ -1263,6 +1281,79 @@ static void TestDx(Module* m) {
         "no user banks: built-in banks everywhere");
 }
 
+// --- v1.0: Pluck engine and Strings waveforms ---------------------------------
+
+static void TestPluck(Module* m) {
+  printf("[v1.0 Pluck engine: factory slot 2, strum, ring-out, mallet; Strings waveforms]\n");
+  Boot(m, false, false);
+  Step(m, 1200);
+  Press(m, SWITCH_LOAD, 60);
+  Synth* s = m->processor.mutable_synth();
+  Step(m, 3000);  // slot 1's stab and the switch strike ring out
+  CHECK(m->state.slot == 1 && s->engine() == ENGINE_PLUCK, "slot 2 plays the Pluck engine");
+  CHECK(m->config->slot_strum[1] > 0 && !m->state.slot_drone[1], "slot 2 is triggered and strummed");
+
+  // A trigger strums the four strings low to high, 24 ms apart.
+  m->record = true;
+  m->audio_l.clear();
+  m->trigger_gate = true;
+  int at[4] = { -1, -1, -1, -1 };
+  for (int t = 0; t < 4000; ++t) {
+    Step(m, 1);
+    if (t == 5) m->trigger_gate = false;
+    for (int v = 0; v < 4; ++v) {
+      if (s->last_strike()[v] && at[v] < 0) at[v] = t;
+    }
+  }
+  int order[4] = { 0, 1, 2, 3 };
+  const float* target = s->voice_target();
+  std::sort(order, order + 4, [&](int a, int b) { return target[a] < target[b]; });
+  bool ok = at[order[0]] >= 0;
+  for (int k = 1; k < 4; ++k) ok = ok && at[order[k]] - at[order[k - 1]] == 24;
+  CHECK(ok, "strum 0.3: low to high, 24 ms apart (%d %d %d %d ms)",
+        at[order[0]], at[order[1]], at[order[2]], at[order[3]]);
+  std::vector<float> a(m->audio_l.begin(), m->audio_l.begin() + 32 * 500);
+  std::vector<float> b(m->audio_l.begin() + 32 * 3000, m->audio_l.begin() + 32 * 3500);
+  float early = Db(Rms(a, 0)), late = Db(Rms(b, 0));
+  CHECK(early > -35.0f && early - late > 15.0f,
+        "the strings sound, then ring out on their own (%.1f dB, then %.1f dB at 3 s)", early, late);
+  CHECK(!m->nonfinite, "Pluck: finite output");
+
+  // The mallet end of TIMBRE.
+  m->state.slot_value[1][PARAM_TIMBRE] = 1.0f;
+  Step(m, 200);
+  m->audio_l.clear();
+  m->trigger_gate = true;
+  Step(m, 5);
+  m->trigger_gate = false;
+  Step(m, 495);
+  CHECK(Db(Rms(m->audio_l, 0)) > -35.0f, "mallet (TIMBRE full): sounds (%.1f dB)", Db(Rms(m->audio_l, 0)));
+  m->record = false;
+
+  // Strings waveforms: saw, pulse with PWM, both; levels matched.
+  static Config wave_config[STRINGS_WAVE_LAST];
+  float level[STRINGS_WAVE_LAST];
+  for (int w = 0; w < STRINGS_WAVE_LAST; ++w) {
+    wave_config[w] = kDefaultConfig;
+    wave_config[w].slot_wave[2] = w;
+    wave_config[w].slot_engine[2] = ENGINE_STRINGS;
+    Boot(m, false, false, &wave_config[w]);
+    Step(m, 1200);
+    Press(m, SWITCH_LOAD, 60);
+    Press(m, SWITCH_LOAD, 60);  // slot 3 (drone)
+    LegacySlots(m);
+    m->record = true;
+    m->audio_l.clear();
+    Step(m, 3000);
+    level[w] = Db(Rms(m->audio_l, 32 * 1500));
+    m->record = false;
+    CHECK(!m->nonfinite, "Strings waveform %d: finite output", w);
+  }
+  CHECK(fabsf(level[1] - level[0]) < 2.0f && fabsf(level[2] - level[0]) < 2.0f,
+        "Strings waveforms within 2 dB (saw %.1f, pulse %.1f, saw + pulse %.1f dB)",
+        level[0], level[1], level[2]);
+}
+
 int main() {
   static Module m;
   TestConfig();
@@ -1279,6 +1370,7 @@ int main() {
   TestCalibration(&m);
   TestFreezeAndDelay();
   TestDx(&m);
+  TestPluck(&m);
   printf("\n%d checks, %d failures\n", checks, failures);
   return failures ? 1 : 0;
 }

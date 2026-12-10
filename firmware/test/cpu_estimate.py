@@ -181,20 +181,27 @@ def main():
   call(uc, sym['bench_init'])
   C = lambda character: character << 8   # CHARACTER in bits 8..15
   HEAVY = 0x10000                         # ensemble chorus, wow, tape, filter
+  ORGAN = 2 << 24                         # slot 2 (now Pluck) as the organ
+  WAVE2 = 1 << 27                         # Strings: saw + pulse
   scenarios = [
     ('Ensemble Strings, timbre 1, ensemble max', (0, 0, 255, C(255))),
-    ('Tonewheel Organ, full registration + rotary', (1, 0, 255, C(255))),
-    ('Tonewheel Organ, flute 8\'', (1, 0, 0, C(0))),
+    ('Pluck, steel, strummed', (1, 0, 115, C(128))),
+    ('Pluck, string/mallet crossfade + reverse + heavy FX', (1, 1, 230, C(255) | HEAVY)),
+    ('Pluck, strike every block (worst), heavy FX', (1, 1, 115, C(128) | HEAVY | 0x40000)),
     ('Vox Choir, ah, head voice', (2, 0, 128, C(255))),
     ('DX7 E.PIANO 1 (slot 4)', (3, 0, 2, C(128))),
     ('DX7 BORON A (heaviest voice)', (3, 0, 172, C(128) | (3 << 20))),
     ('DX7 BORON A + reverse + heavy FX', (3, 1, 172, C(128) | HEAVY | (3 << 20))),
     ('DX7 new voice + strike every block, heavy FX', (3, 1, 172, C(128) | HEAVY | 0x20000 | (3 << 20))),
-    ('Organ full + reverse delay', (1, 1, 255, C(255))),
-    ('Organ full + chorus/wow/tape/filter', (1, 0, 255, C(255) | HEAVY)),
+    ('Tonewheel Organ, full registration + rotary', (1, 0, 255, C(255) | ORGAN)),
+    ('Organ full + reverse delay', (1, 1, 255, C(255) | ORGAN)),
+    ('Organ full + chorus/wow/tape/filter', (1, 0, 255, C(255) | HEAVY | ORGAN)),
     ('Strings max + chorus/wow/tape/filter', (0, 0, 255, C(255) | HEAVY)),
-    ('Organ full + reverse + heavy FX', (1, 1, 255, C(255) | HEAVY)),
-    ('Organ full + freeze', (1, 0, 255, C(255) | 1)),
+    ('Organ full + reverse + heavy FX', (1, 1, 255, C(255) | HEAVY | ORGAN)),
+    ('Organ full + freeze', (1, 0, 255, C(255) | 1 | ORGAN)),
+    ('FM Glass Pad, between two sets, grit', (1, 0, 160, C(255) | (4 << 24))),
+    ('Strings saw + pulse, max', (0, 0, 255, C(255) | WAVE2)),
+    ('DX7 strike every block (no strum), heavy FX', (3, 1, 172, C(128) | HEAVY | 0x40000 | (3 << 20))),
   ]
   worst = 0.0
   print('%-46s %9s %9s %7s' % ('scenario (ping-pong delay unless stated)', 'instr/blk', 'cycles', 'CPU'))

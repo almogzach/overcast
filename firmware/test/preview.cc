@@ -1,8 +1,8 @@
 // Poly-4 — renders an audio preview through the real firmware code path
 // (Controls + Processor, factory setup): it walks through the four factory slots as they power up (v1.0): strings stabs
-// fired by chord changes, organ swells, a just-intonation choir pad and the
-// DX7 piano and vibes, then the organ with 300 ms glide. Factory delay and
-// reverb.
+// fired by chord changes, strummed plucked strings, a just-intonation choir
+// pad and the DX7 piano and vibes, then the choir with 300 ms glide. Factory
+// delay and reverb.
 // Output: 32 kHz stereo 16-bit WAV.
 
 #include <cstdio>
@@ -99,11 +99,17 @@ int main(int argc, char** argv) {
     }
   }
   run(1500);
-  // 2. Slot 2, Organ (drone): I - vi - IV - V swells with the slow rotary. C2.
+  // 2. Slot 2, Pluck (triggered, strummed low to high): I - vi - IV - V,
+  //    a strum every 600 ms, each fired by its chord change. C3.
   state.slot = 1;
   const float kRoot[4] = { 0.0f, -3.0f, -7.0f, -5.0f };
-  const int kOrganChord[4] = { 3, 5, 0, 9 };  // 6/9, m7, maj7, 9sus4
-  for (int i = 0; i < 4; ++i) { voct(1.0f + kRoot[i] / 12.0f); chord(1, kOrganChord[i]); run(2000); }
+  const int kPluckChord[4] = { 2, 5, 0, 9 };  // add9, m7, maj7, 9sus4
+  for (int i = 0; i < 8; ++i) {
+    voct(2.0f + kRoot[i / 2 % 4] / 12.0f);
+    chord(1, i % 2 ? kPluckChord[i / 2 % 4] : 10);  // sus2 between
+    run(600);
+  }
+  run(1200);
   // 3. Slot 3, Choir (drone): slow pad in just intonation. C2.
   state.slot = 2;
   const int kChoirChord[4] = { 5, 0, 6, 4 };  // just add9, fifth drone, just minor 9, harmonic 7th
@@ -122,10 +128,11 @@ int main(int argc, char** argv) {
     run(1000);
   }
   run(1000);
-  // 5. Glide (Master page SIZE) on the organ: 300 ms slides between chords.
-  state.slot = 1;
+  // 5. Glide (Master page SIZE) on the choir: 300 ms slides between chords.
+  state.slot = 2;
   state.value[PARAM_GLIDE] = logf(0.3f / 0.005f) / logf(400.0f);
-  for (int i = 0; i < 4; ++i) { voct(1.0f + kRoot[i] / 12.0f); chord(1, kOrganChord[i]); run(1500); }
+  const int kGlideChord[4] = { 5, 2, 6, 4 };
+  for (int i = 0; i < 4; ++i) { voct(1.0f + kRoot[i] / 12.0f); chord(2, kGlideChord[i]); run(1500); }
   state.value[PARAM_GLIDE] = 0.0f;
   // Tail: let the delay and reverb ring out.
   state.slot = 0;

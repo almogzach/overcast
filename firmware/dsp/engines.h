@@ -35,6 +35,7 @@ struct VoiceRender {
   bool strike[kNumVoices];      // note-on this block
   bool gate;                    // key held (DX7 envelopes sustain)
   const uint8_t* bank;          // DX7: the slot's 32-voice bank
+  int wave;                     // Strings: StringsWave (v1.0)
 };
 
 // Band-limited sawtooth (PolyBLEP), -1..1.
@@ -58,6 +59,36 @@ struct BlepSaw {
   }
 };
 
+// Band-limited pulse with variable width (PolyBLEP on both edges), -1..1.
+// From the square of Plaits' Oscillator (Emilie Gillet, MIT).
+struct BlepPulse {
+  float phase;
+  float next;
+  bool high;
+  void Init(float p) { phase = p; next = 0.0f; high = p >= 0.5f; }
+  inline float Next(float f, float pw) {
+    float this_sample = next;
+    float next_sample = 0.0f;
+    phase += f;
+    if (high ^ (phase >= pw)) {
+      float t = (phase - pw) / f;
+      this_sample += stmlib::ThisBlepSample(t);
+      next_sample += stmlib::NextBlepSample(t);
+      high = phase >= pw;
+    }
+    if (phase >= 1.0f) {
+      phase -= 1.0f;
+      float t = phase / f;
+      this_sample -= stmlib::ThisBlepSample(t);
+      next_sample -= stmlib::NextBlepSample(t);
+      high = false;
+    }
+    next_sample += phase < pw ? 0.0f : 1.0f;
+    next = next_sample;
+    return 2.0f * this_sample - 1.0f;
+  }
+};
+
 // ---------------------------------------------------------------------------
 // 1. Ensemble Strings: 3 detuned saws + body sine per voice, string-machine
 //    ensemble. TIMBRE = detune + brightness, CHARACTER = ensemble depth.
@@ -69,11 +100,17 @@ class StringsEngine {
         saw_[v][o].Init(stmlib::Random::GetFloat());
       }
       sine_phase_[v] = stmlib::Random::GetWord();
+      pulse_[v].Init(stmlib::Random::GetFloat());
+      pwm_phase_[v] = 0.25f * static_cast<float>(v);
     }
     ensemble_.Init(ensemble_buffer);
   }
 
   void Render(const VoiceRender& r, StereoFrame* out, float* mono, size_t size) {
+    if (r.wave == STRINGS_WAVE_PULSE || r.wave == STRINGS_WAVE_SAW_PULSE) {
+      RenderPulse(r, out, mono, size);
+      return;
+    }
     float t = r.timbre;
     float detune = 0.0015f + 0.0125f * t * t;
     float sine_amount = 0.45f * (1.0f - t);
@@ -112,8 +149,69 @@ class StringsEngine {
     ensemble_.Process(mono, out, r.character, size);
   }
 
+  // v1.0 waveforms (setup page, per slot), Juno style: a pulse with slow
+  // PWM per voice. Pulse alone: TIMBRE = PWM depth (a steady square at 0, a
+  // deep sweep at 1), with a little body sine at low TIMBRE. Saw + pulse:
+  // the saw ensemble as above (TIMBRE = detune + brightness) over a pulse
+  // with moderate PWM. CHARACTER stays the ensemble depth.
+  void RenderPulse(const VoiceRender& r, StereoFrame* out, float* mono,
+                   size_t size) {
+    const bool with_saw = r.wave == STRINGS_WAVE_SAW_PULSE;
+    const float t = r.timbre;
+    const float detune = 0.0015f + 0.0125f * t * t;
+    // Levels matched to the saw ensemble (engine_test --strings-waves).
+    const float saw_amount = with_saw ? 0.84f * (0.23f + 0.1f * t) : 0.0f;
+    const float sine_amount = with_saw ? 0.336f * (1.0f - t) : 0.22f * (1.0f - t);
+    const float pulse_amount = with_saw ? 0.224f : 0.32f;
+    const float depth = with_saw ? 0.22f : 0.05f + 0.38f * t;
+    float f[kNumVoices][3];
+    float pw[kNumVoices];
+    uint32_t sine_increment[kNumVoices];
+    for (int v = 0; v < kNumVoices; ++v) {
+      float base = r.frequency[v] / kSampleRate;
+      CONSTRAIN(base, 0.0f, 0.4f);
+      f[v][0] = base * (1.0f - detune);
+      f[v][1] = base;
+      f[v][2] = base * (1.0f + 0.97f * detune);
+      sine_increment[v] = HzToPhaseIncrement(r.frequency[v]);
+      pwm_phase_[v] += (0.55f + 0.07f * static_cast<float>(v)) *
+          static_cast<float>(size) / kSampleRate;
+      if (pwm_phase_[v] >= 1.0f) pwm_phase_[v] -= 1.0f;
+      float w = 0.5f + depth * SineF(pwm_phase_[v]);
+      float limit = 2.0f * base + 0.02f;
+      CONSTRAIN(w, limit, 1.0f - limit);
+      pw[v] = w;
+    }
+    float g[kNumVoices];
+    for (int v = 0; v < kNumVoices; ++v) g[v] = r.gain[v];
+    for (size_t n = 0; n < size; ++n) {
+      float l = 0.0f, rr = 0.0f, m = 0.0f;
+      for (int v = 0; v < kNumVoices; ++v) {
+        float s = pulse_amount * pulse_[v].Next(f[v][1], pw[v]);
+        if (with_saw) {
+          s += saw_amount * (saw_[v][0].Next(f[v][0]) + saw_[v][1].Next(f[v][1]) +
+                             saw_[v][2].Next(f[v][2]));
+        }
+        sine_phase_[v] += sine_increment[v];
+        s += sine_amount * Sine(sine_phase_[v]);
+        s *= g[v];
+        g[v] += r.gain_increment[v];
+        l += s * r.pan_l[v];
+        rr += s * r.pan_r[v];
+        m += s;
+      }
+      float dry = 1.0f - 0.35f * r.character;
+      out[n].l = l * dry;
+      out[n].r = rr * dry;
+      mono[n] = m * 0.5f;
+    }
+    ensemble_.Process(mono, out, r.character, size);
+  }
+
  private:
   BlepSaw saw_[kNumVoices][3];
+  BlepPulse pulse_[kNumVoices];
+  float pwm_phase_[kNumVoices];
   uint32_t sine_phase_[kNumVoices];
   Ensemble ensemble_;
 };
