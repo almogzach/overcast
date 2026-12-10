@@ -1,12 +1,14 @@
 // Poly-4 — renders an audio preview through the real firmware code path
 // (Controls + Processor, factory setup): it walks through the four factory slots as they power up (v1.0): strings stabs
 // fired by chord changes, DX7 brass stabs, a just-intonation choir pad
-// swelling in on each chord, the DX7 piano and vibes, then the choir with
+// swelling in on each chord, DX7 flute, strings and harp, then the choir with
 // 300 ms glide. Factory delay and reverb.
 // Output: 32 kHz stereo 16-bit WAV.
 
 #include <cstdio>
 #include <cstring>
+#include <cstdlib>
+#include <string>
 #include <vector>
 
 #include "stmlib/utils/random.h"
@@ -84,6 +86,46 @@ int main(int argc, char** argv) {
     state.slot_value[slot][PARAM_CHORD] = (static_cast<float>(index) + 0.5f) / 12.0f;
   };
 
+  // Audition of a DX7 bank (preview <out.wav> --bank N): slot 4 on bank N,
+  // each of its 32 voices in turn, as on the module: TRIG held 1.6 s on a
+  // Cmaj9 around C3, then 0.8 s for the release.
+  if (argc > 3 && std::string(argv[2]) == "--bank") {
+    state.slot = 3;
+    run(300);
+    voct(2.0f);
+    chord(3, 1);  // maj9
+    static Config audition;
+    audition = config;
+    audition.slot_bank[3] = static_cast<uint8_t>(atoi(argv[3]));
+    controls.Init(&audition, &calibration, &chord_cv, &state);
+    for (int v = 0; v < kDxVoicesPerBank; ++v) {
+      state.slot_value[3][PARAM_TIMBRE] = (v + 0.5f) / kDxVoicesPerBank;
+      run(100);
+      raw.trigger_gate = true;
+      for (int t = 0; t < 1600; ++t) {
+        controls.Process(raw, processor.max_delay());
+        processor.Process(controls.params(), audition, in, out, kBlockSize);
+        for (size_t n = 0; n < kBlockSize; ++n) {
+          audio.push_back(out[n].l);
+          audio.push_back(out[n].r);
+        }
+      }
+      raw.trigger_gate = false;
+      for (int t = 0; t < 700; ++t) {
+        controls.Process(raw, processor.max_delay());
+        processor.Process(controls.params(), audition, in, out, kBlockSize);
+        for (size_t n = 0; n < kBlockSize; ++n) {
+          audio.push_back(out[n].l);
+          audio.push_back(out[n].r);
+        }
+      }
+    }
+    run(2000);
+    WriteWav(path, audio);
+    printf("wrote %s (%.1f s)\n", path, audio.size() / 2 / 32000.0);
+    return 0;
+  }
+
   // 1. Slot 1, Strings stab (triggered): off-beat stabs at 120 BPM, each one
   //    fired by its chord change alone (nothing in TRIG). Root C3.
   state.slot = 0;
@@ -120,17 +162,18 @@ int main(int argc, char** argv) {
   chord(2, 3);
   run(100);
   for (int i = 0; i < 4; ++i) { voct(1.0f + kChoirRoot[i] / 12.0f); chord(2, kChoirChord[i]); run(2600); }
-  // 4. Slot 4, DX7 (triggered): each chord change strikes the four voices.
-  //    Dm9 - G9sus4 - Cmaj9 - Am9 around C3, on E.PIANO 1, then on VIBE 1
-  //    (TIMBRE picks the voice from the bank).
+  // 4. Slot 4, DX7 bank 4 (triggered): each chord change strikes the four
+  //    voices. Dm9 - G9sus4 - Cmaj9 - Am9 around C3, on SOFT FLUTE, then
+  //    SOFT STRGS, then HARP 3 (TIMBRE picks the voice from the bank).
   state.slot = 3;
-  const float kPianoRoot[4] = { 2.0f, -5.0f, 0.0f, -3.0f };
-  const int kPianoChord[4] = { 6, 9, 1, 6 };  // m9, 9sus4, maj9, m9
-  for (int i = 0; i < 8; ++i) {
-    if (i == 4) state.slot_value[3][PARAM_TIMBRE] = 18.5f / 32.0f;  // VIBE 1
-    voct(2.0f + kPianoRoot[i % 4] / 12.0f);
-    chord(3, kPianoChord[i % 4]);
-    run(1000);
+  const float kDxRoot[4] = { 2.0f, -5.0f, 0.0f, -3.0f };
+  const int kDxChord[4] = { 6, 9, 1, 6 };  // m9, 9sus4, maj9, m9
+  const float kDxVoice[3] = { 2.5f, 19.5f, 30.5f };  // SOFT FLUTE, SOFT STRGS, HARP 3
+  for (int i = 0; i < 12; ++i) {
+    state.slot_value[3][PARAM_TIMBRE] = kDxVoice[i / 4] / 32.0f;
+    voct(2.0f + kDxRoot[i % 4] / 12.0f);
+    chord(3, kDxChord[i % 4]);
+    run(1200);
   }
   run(1000);
   // 5. Glide (Master page SIZE) on the choir: 300 ms slides between chords.

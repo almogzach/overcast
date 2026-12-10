@@ -26,10 +26,14 @@ namespace poly4 {
 const float kDxVelocity = 0.75f;   // fixed: no velocity input on the panel
 // Per voice. Plaits uses 0.25 for its two voices; four DX7 voices at 0.25
 // sum to peaks of 3 to 4.5 (E.PIANO 1, BRASS 1 chords), deep into the soft
-// clipper: an audibly distorted piano (beta 4). At 0.04 the sum peaks under
-// 0.7 and the clipper only catches extremes; the engine trim makes up the
-// level after it.
+// clipper: an audibly distorted piano (beta 4). At 0.04, with each built-in
+// voice at its calibrated level (kDxVoiceTrim), chords peak under 0.7; the
+// engine trim makes up the level after the clipper.
 const float kDxGain = 0.04f;
+// The clipper is linear up to here (no distortion at all below it), then
+// bends softly to +-1 (beta 5's cubic clipper bent everything a little:
+// BRASS 1 chords measured 31 dB signal-to-distortion).
+const float kDxClipKnee = 0.9f;
 
 class DxEngine {
  public:
@@ -50,6 +54,15 @@ class DxEngine {
     }
     lfo_.Init(kSampleRate);
     bank_ = NULL;
+    patch_index_ = -1;
+    patch_gain_ = 1.0f;
+    voice_trim_enabled_ = true;
+    dc_blocker_.Init();
+  }
+
+  // Test hook (calibration): every voice at 0 dB.
+  void set_voice_trim_enabled(bool enabled) {
+    voice_trim_enabled_ = enabled;
     patch_index_ = -1;
   }
 
@@ -82,6 +95,14 @@ class DxEngine {
       }
       lfo_.Set(patch_.modulations);
       new_patch = true;
+      // The voice's calibrated level (built-in banks; user banks: 0 dB).
+      patch_gain_ = 1.0f;
+      for (int b = 0; b < kNumDxBuiltInBanks; ++b) {
+        if (bank_ == kDxBuiltInBanks[b] && voice_trim_enabled_) {
+          patch_gain_ = FastExp2(static_cast<float>(kDxVoiceTrim[b][index]) *
+                                 (0.25f * 0.16609640f));
+        }
+      }
     }
 
     bool any_strike = false;
@@ -112,8 +133,9 @@ class DxEngine {
       std::fill(&temp_[0], &temp_[3 * size], 0.0f);
       voice_[v].Render(*p, temp_, size);
 
-      float g = r.gain[v] * kDxGain;
-      const float g_increment = r.gain_increment[v] * kDxGain;
+      const float voice_gain = kDxGain * patch_gain_;
+      float g = r.gain[v] * voice_gain;
+      const float g_increment = r.gain_increment[v] * voice_gain;
       const float pan_l = r.pan_l[v];
       const float pan_r = r.pan_r[v];
       for (size_t n = 0; n < size; ++n) {
@@ -124,9 +146,15 @@ class DxEngine {
         mono[n] += s;
       }
     }
+    // Feedback operators can leave a DC offset (DX7II "Cello 1": more than
+    // the signal's RMS), which would thump on every note and push one side
+    // of the clipper: blocked before it.
+    dc_blocker_.Process(out, size);
     for (size_t n = 0; n < size; ++n) {
-      out[n].l = SoftClip(out[n].l);
-      out[n].r = SoftClip(out[n].r);
+      POLY4_PROBE(PROBE_DX_CLIP, out[n].l);
+      POLY4_PROBE(PROBE_DX_CLIP, out[n].r);
+      out[n].l = KneeClip(out[n].l, kDxClipKnee);
+      out[n].r = KneeClip(out[n].r, kDxClipKnee);
       mono[n] *= 0.5f;
     }
   }
@@ -138,6 +166,9 @@ class DxEngine {
   fm::Patch patch_;
   const uint8_t* bank_;
   int patch_index_;
+  float patch_gain_;          // the voice's calibrated level (linear)
+  bool voice_trim_enabled_;
+  DcBlocker dc_blocker_;
   float temp_[3 * kBlockSize];
 };
 

@@ -25,7 +25,7 @@
   var LAYERS = ['SYNTH', 'SYNTH_SHIFT', 'FX_1', 'FX_2', 'FX_3', 'FX_4'];
   var KNOBS = ['POSITION', 'SIZE', 'DENSITY', 'TEXTURE', 'BLEND'];
   var NUM_ENGINES = 5;
-  var NUM_DX_BANKS = 6;
+  var NUM_DX_BANKS = 7;           // 4 built-in + 3 user (setup area)
   var NUM_STRINGS_WAVES = 3;
   var CONFIG_MAGIC = 0x46433450;
   var CONFIG_VERSION = 5;

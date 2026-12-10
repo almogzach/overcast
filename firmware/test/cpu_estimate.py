@@ -187,7 +187,7 @@ def main():
     ('Ensemble Strings, timbre 1, ensemble max', (0, 0, 255, C(255))),
     ('DX7 BRASS 1 (slot 2)', (1, 0, 234, C(128))),
     ('Vox Choir, ah, head voice', (2, 0, 128, C(255))),
-    ('DX7 E.PIANO 1 (slot 4)', (3, 0, 2, C(128))),
+    ('DX7 E.PIANO 1 (bank 2)', (3, 0, 2, C(128))),
     ('DX7 BORON A (heaviest voice)', (3, 0, 172, C(128) | (3 << 20))),
     ('DX7 BORON A + reverse + heavy FX', (3, 1, 172, C(128) | HEAVY | (3 << 20))),
     ('DX7 new voice + strike every block, heavy FX', (3, 1, 172, C(128) | HEAVY | 0x20000 | (3 << 20))),

@@ -186,10 +186,10 @@ static void TestBootAndLevels(Module* m) {
   Step(m, 1200);
   CHECK(m->ui.mode() == UI_MODE_NORMAL, "normal mode after the 1.1 s boot indication");
   CHECK(!m->state.slot_drone[0] && !m->state.slot_drone[1] && !m->state.slot_drone[2] &&
-        !m->state.slot_drone[3], "factory slots: all four triggered (strings, DX7 brass, choir, DX7 piano)");
+        !m->state.slot_drone[3], "factory slots: all four triggered (strings, DX7 brass, choir, DX7 flute)");
   static const int kFactoryEngine[4] = { ENGINE_STRINGS, ENGINE_DX, ENGINE_CHOIR, ENGINE_DX };
-  CHECK(m->config->slot_bank[1] == 2 && m->config->slot_bank[3] == 1,
-        "DX7 slots: bank 3 (brass) on slot 2, bank 2 (keys) on slot 4");
+  CHECK(m->config->slot_bank[1] == 2 && m->config->slot_bank[3] == 3,
+        "DX7 slots: bank 3 (brass) on slot 2, bank 4 (flutes, strings, harps) on slot 4");
   for (int sl = 0; sl < 4; ++sl) {
     bool same = true;
     for (int p = 0; p < kNumSlotParams; ++p) {
@@ -216,16 +216,17 @@ static void TestBootAndLevels(Module* m) {
   }
   CHECK(peak > 0.99f && down_at > 0 && down_at < 150,
         "a chord change plays a stab: up in 5 ms, down to -20 dB at %d ms", down_at);
-  static const char* kName[] = { "strings", "dx7 brass", "choir", "dx7 piano" };
+  static const char* kName[] = { "strings", "dx7 brass", "choir", "dx7 flute" };
   for (int sl = 0; sl < 4; ++sl) m->state.slot_drone[sl] = true;  // measure every engine
   for (int e = 0; e < 4; ++e) {
     m->record = true;
     m->audio_l.clear();
     m->peak_out = 0.0f;
     Step(m, 4000);
-    // Struck engines ring out: their level is the first second after a
-    // trigger, once the previous slot's tails have died away; held ones, the
-    // steady part.
+    // Struck engines: the first second of a held note (gate high, as from a
+    // keyboard), once the previous slot's tails have died away; held ones,
+    // the steady part. (A 5 ms trigger releases at once, at the slot's
+    // release time: not comparable with a drone.)
     bool struck = IsStruckEngine(kFactoryEngine[e]);
     if (struck) {
       m->state.slot_drone[e] = false;
@@ -233,16 +234,15 @@ static void TestBootAndLevels(Module* m) {
       m->audio_l.clear();
       m->peak_out = 0.0f;
       m->trigger_gate = true;
-      Step(m, 5);
+      Step(m, 1000);
       m->trigger_gate = false;
-      Step(m, 995);
       m->state.slot_drone[e] = true;
     }
     float rms = struck ? Db(Rms(m->audio_l, 0)) : Db(Rms(m->audio_l, 32 * 1500));
     printf("  %-8s DAC level: RMS %6.1f dBFS, peak %6.1f dBFS\n", kName[e], rms,
            Db(m->peak_out));
     // (Struck engines: the strike's first second, so a little hotter.)
-    float top = struck ? -13.0f : -16.0f;
+    float top = struck ? -14.0f : -16.0f;
     // Windows relative to v0.9's output level (227/255, -1 dB); v1.0 sits
     // 6 dB under it.
     float shift = Db(kDefaultConfig.output_level / 227.0f);
@@ -1148,13 +1148,13 @@ static void TestConfig() {
   CHECK(sizeof(Config) == 640, "layout size 640 (format 5)");
   CHECK(offsetof(Config, crc) == 636, "crc at offset 636");
   CHECK(kDefaultConfig.version == 5 && kDefaultConfig.root_at_noon == 24, "format 5, PITCH noon = C1");
-  CHECK(kDefaultConfig.slot_engine[3] == ENGINE_DX && kDefaultConfig.slot_bank[3] == 1 &&
+  CHECK(kDefaultConfig.slot_engine[3] == ENGINE_DX && kDefaultConfig.slot_bank[3] == 3 &&
         kDefaultConfig.slot_wave[0] == STRINGS_WAVE_SAW && kDefaultConfig.slot_strum[3] == 0,
-        "v1.0 slot options: slot 4 DX7 keys bank, saw strings, no strum");
+        "v1.0 slot options: slot 4 DX7 flutes bank, saw strings, no strum");
   Config bad_bank = c;
   bad_bank.slot_bank[2] = kNumDxBanks;
   bad_bank.crc = Crc32(&bad_bank, offsetof(Config, crc));
-  CHECK(!ConfigIsValid(bad_bank), "a bank index past the 6 banks is rejected");
+  CHECK(!ConfigIsValid(bad_bank), "a bank index past the 7 banks is rejected");
   Config bad_wave = c;
   bad_wave.slot_wave[1] = STRINGS_WAVE_LAST;
   bad_wave.crc = Crc32(&bad_wave, offsetof(Config, crc));
@@ -1192,9 +1192,9 @@ static void TestDx(Module* m) {
   Synth* s = m->processor.mutable_synth();
   Step(m, 60);
   CHECK(m->state.slot == 3 && s->engine() == ENGINE_DX, "slot 4 plays the DX7 engine");
-  CHECK(s->dx().patch_index() == 0 &&
-        memcmp(s->dx().patch().name, "E.PIANO 1 ", 10) == 0,
-        "slot 4 starts on voice 1 of the keys bank, E.PIANO 1");
+  CHECK(s->dx().patch_index() == 2 &&
+        memcmp(s->dx().patch().name, "SOFT FLUTE", 10) == 0,
+        "slot 4 starts on voice 3 of bank 4, SOFT FLUTE");
   Step(m, 100);
   CHECK(s->envelope() < 0.001f, "triggered DX7 slot is silent before a trigger (envelope %.4f)",
         s->envelope());
@@ -1214,7 +1214,7 @@ static void TestDx(Module* m) {
   CHECK(struck == 1, "a trigger strikes all four voices in one block");
   Step(m, 590);
   float early = Db(Rms(std::vector<float>(m->audio_l.begin(), m->audio_l.begin() + 32 * 150), 0));
-  CHECK(early > -40.0f, "the piano sounds after a 5 ms trigger (first 150 ms: %.1f dB)", early);
+  CHECK(early > -40.0f, "the flute sounds after a 5 ms trigger (first 150 ms: %.1f dB)", early);
   CHECK(!m->nonfinite, "DX7: finite output");
 
   // TIMBRE picks the voice from the bank (32 steps, with hysteresis).
@@ -1274,16 +1274,16 @@ static void TestDx(Module* m) {
   const uint8_t* data[3] = { kDxBuiltInBanks[2], kDxBuiltInBanks[0], NULL };
   SetUserBanks(area, 0x1, data);
   InitDxBanks(area);
-  CHECK(DxBank(3) == area + kDxUserBankDataOffset, "a valid user bank is used");
-  CHECK(DxBank(4) == kDxBuiltInBanks[1] && DxBank(5) == kDxBuiltInBanks[2],
+  CHECK(DxBank(4) == area + kDxUserBankDataOffset, "a valid user bank is used");
+  CHECK(DxBank(5) == kDxBuiltInBanks[1] && DxBank(6) == kDxBuiltInBanks[2],
         "a user bank with a bad CRC, or an empty one, falls back to a built-in bank");
   area[kDxUserBankDataOffset + 77] ^= 1;
   InitDxBanks(area);
-  CHECK(DxBank(3) == kDxBuiltInBanks[0], "a corrupted user bank is not used");
+  CHECK(DxBank(4) == kDxBuiltInBanks[0], "a corrupted user bank is not used");
   memset(area, 0, sizeof(area));
   InitDxBanks(area);
-  CHECK(DxBank(1) == kDxBuiltInBanks[1] && DxBank(3) == kDxBuiltInBanks[0],
-        "no user banks: built-in banks everywhere");
+  CHECK(DxBank(1) == kDxBuiltInBanks[1] && DxBank(3) == kDxBuiltInBanks[3] &&
+        DxBank(4) == kDxBuiltInBanks[0], "no user banks: built-in banks everywhere");
 }
 
 // --- v1.0: slot changes, DX7 brass, Strings waveforms ------------------------
@@ -1370,7 +1370,7 @@ static void TestStringsWaves(Module* m) {
 static float DxNoteTail(Module* m, float attack, float release, float* onset) {
   Boot(m, false, false);
   Step(m, 1200);
-  for (int i = 0; i < 3; ++i) Press(m, SWITCH_LOAD, 60);  // slot 4, DX7 piano
+  for (int i = 0; i < 3; ++i) Press(m, SWITCH_LOAD, 60);  // slot 4, DX7 flute
   Step(m, 300);
   m->state.slot_value[3][PARAM_ATTACK] = attack;
   m->state.slot_value[3][PARAM_RELEASE] = release;

@@ -97,13 +97,17 @@ class Synth {
   inline const float* voice_gain() const { return voice_gain_; }
   inline int engine() const { return engine_; }
   inline const DxEngine& dx() const { return dx_; }
+  inline DxEngine* mutable_dx() { return &dx_; }
   // Test hook: strikes sent to the struck engine in the last block.
   inline const bool* last_strike() const { return last_strike_; }
 
   // Test hooks.
   void set_deterministic(bool d) { deterministic_ = d; }
   void set_solo_voice(int v) { solo_voice_ = v; }
-  void set_trim_enabled(bool e) { trim_enabled_ = e; }
+  void set_trim_enabled(bool e) {
+    trim_enabled_ = e;
+    dx_.set_voice_trim_enabled(e);
+  }
   void SnapPitches() {
     for (int v = 0; v < kNumVoices; ++v) {
       pitch_[v] = target_[v];

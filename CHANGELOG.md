@@ -2,6 +2,13 @@
 
 Overcast was called Poly-4 up to v0.8.
 
+## v1.0 (in beta, branch `v1.0`)
+
+- **DX7 engine:** four 6-operator FM voices from Plaits; TIMBRE picks one of 32 voices, CHARACTER sets brightness. Three Plaits banks plus a new **bank 4: flutes, pipes, strings and harps** (32 chord-friendly Yamaha factory voices). Room for three user banks.
+- **Factory lineup:** 1 Strings stab, 2 DX7 BRASS 1, 3 Choir pad, 4 DX7 SOFT FLUTE (bank 4). All triggered; switching slots never plays a sound.
+- **Clean at any setting (beta 6):** every built-in DX7 voice plays at its own calibrated level (within a few dB of each other, with headroom); the DX7 clipper is transparent below its knee; the Juno filter's input saturator is gentler for every engine (signal-to-distortion over 54 dB everywhere, was 31 to 40 dB); DC blockers on the DX7 and FM Glass Pad engines.
+- **Delay up to 1.2 s; output 6 dB quieter than v0.9; PITCH floor C0.**
+
 ## v0.9 (first public release)
 
 - **Factory lineup:** each slot starts as a different sound: 1 Strings stab (triggered), 2 Organ (drone), 3 Choir (drone), 4 FM bells (triggered).

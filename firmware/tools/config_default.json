@@ -515,6 +515,7 @@
   "Bass and synth",
   "Keys and percussion",
   "Organ, pads and strings",
+  "Flutes, pipes, strings and harps",
   "User bank 1",
   "User bank 2",
   "User bank 3"
@@ -568,7 +569,7 @@
    "DRIFT": 0.55
   },
   {
-   "TIMBRE": 0.015625,
+   "TIMBRE": 0.078125,
    "CHARACTER": 0.5,
    "CUTOFF": 0.95,
    "CHORD": 0.125,
@@ -590,7 +591,7 @@
   0,
   2,
   0,
-  1
+  3
  ],
  "slot_wave": [
   0,
@@ -694,5 +695,5 @@
   "GLOBAL_MIX": 1.0,
   "GLIDE": 0.0
  },
- "defaults_id": 2562
+ "defaults_id": 2563
 }

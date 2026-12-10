@@ -173,6 +173,7 @@ PARAM_DEFAULT = {
 
 ENGINE_NAMES = ['Ensemble Strings', 'Tonewheel Organ', 'Vox Choir', 'FM Glass Pad', 'DX7']
 DX_BANK_NAMES = ['Bass and synth', 'Keys and percussion', 'Organ, pads and strings',
+                 'Flutes, pipes, strings and harps',
                  'User bank 1', 'User bank 2', 'User bank 3']
 STRINGS_WAVES = ['Saw ensemble', 'Pulse (PWM)', 'Saw + pulse']
 STRUM_MAX_MS = 80.0   # slot_strum 255
@@ -217,9 +218,10 @@ SLOTS = [
     TIMBRE=0.5, CHARACTER=0.4, CUTOFF=0.85, CHORD=step(5, 12),               # just add9
     VOICING=step(VOICING['open'], 8), TABLE=step(1, 4), ATTACK=attack(2.5),
     RELEASE=release(6.0), ENV_FILTER=0.0, DRIFT=0.55)),
-  # 4 DX7: the classic electric piano (bank 2, voice 1), maj9 (triggered).
-  dict(engine=4, drone=0, bank=1, values=dict(
-    TIMBRE=step(0, 32), CHARACTER=0.5, CUTOFF=0.95, CHORD=step(1, 12),       # maj9
+  # 4 DX7: SOFT FLUTE from bank 4 (flutes, pipes, strings and harps), maj9
+  # (triggered). TIMBRE sweeps flutes, pipes, strings, cellos, then harps.
+  dict(engine=4, drone=0, bank=3, values=dict(
+    TIMBRE=step(2, 32), CHARACTER=0.5, CUTOFF=0.95, CHORD=step(1, 12),       # maj9
     VOICING=step(VOICING['close'], 8), TABLE=step(0, 4), ATTACK=0.0,
     RELEASE=release(2.5), ENV_FILTER=0.0, DRIFT=0.1)),
 ]
@@ -261,7 +263,7 @@ CONFIG = {
   'param_default': PARAM_DEFAULT,
   # v1.0 boots once into the factory lineup, even over an older save; the
   # first save on the module records this id (0 = keep the saved state).
-  'defaults_id': 0x0A02,
+  'defaults_id': 0x0A03,
 }
 
 

@@ -58,8 +58,24 @@ inline float MidiToHz(float midi) {
   return 440.0f * stmlib::SemitonesToRatio(semitones);
 }
 
+// Headroom probes (host builds with -DPOLY4_PROBES only, see
+// poly4/test/headroom_test.cc): peak |x| at each saturator input, and a
+// switch that makes the saturators linear to measure their distortion.
+#ifdef POLY4_PROBES
+enum ProbeId { PROBE_DX_CLIP, PROBE_FILTER_SAT, PROBE_LAST };
+extern float g_probe_peak[PROBE_LAST];
+extern bool g_linear_saturators;
+#define POLY4_PROBE(id, x) do { float a_ = (x) < 0.0f ? -(x) : (x); \
+    if (a_ > g_probe_peak[id]) g_probe_peak[id] = a_; } while (0)
+#define POLY4_LINEAR_SATURATORS(x) if (g_linear_saturators) return (x)
+#else
+#define POLY4_PROBE(id, x)
+#define POLY4_LINEAR_SATURATORS(x)
+#endif
+
 // Division-free cubic soft clipper: unity slope at 0, flat beyond |x| = 1.5.
 inline float SoftClip(float x) {
+  POLY4_LINEAR_SATURATORS(x);
   if (x > 1.5f) return 1.0f;
   if (x < -1.5f) return -1.0f;
   return x * (1.0f - (4.0f / 27.0f) * x * x);
@@ -104,6 +120,7 @@ inline float ExpMap(float x, float min, float max) {
 
 // Smooth saturator, tanh-like (Pade 3/2), unity slope at 0, +-1 beyond 3.
 inline float SoftSat(float x) {
+  POLY4_LINEAR_SATURATORS(x);
   if (x > 3.0f) return 1.0f;
   if (x < -3.0f) return -1.0f;
   float x2 = x * x;
@@ -113,12 +130,41 @@ inline float SoftSat(float x) {
 // Linear up to the knee, then a smooth bend to +-1: transparent below
 // |x| = knee (no distortion at all), soft above.
 inline float KneeClip(float x, float knee) {
+  POLY4_LINEAR_SATURATORS(x);
   float a = x >= 0.0f ? x : -x;
   if (a <= knee) return x;
   float range = 1.0f - knee;
   float y = knee + range * SoftSat((a - knee) / range);
   return x >= 0.0f ? y : -y;
 }
+
+// Stereo DC blocker: one pole at 10 Hz, in place. For engines whose output
+// can carry DC (1:1 FM, DX7 feedback operators): DC thumps when notes start
+// and stop, and eats headroom.
+class DcBlocker {
+ public:
+  void Init() {
+    x_[0] = x_[1] = y_[0] = y_[1] = 0.0f;
+  }
+  // R = 1 - 2 pi 10 Hz / 32 kHz.
+  static inline float coefficient() { return 0.99803650f; }
+  void Process(StereoFrame* io, size_t size) {
+    const float r = coefficient();
+    float xl = x_[0], yl = y_[0], xr = x_[1], yr = y_[1];
+    for (size_t n = 0; n < size; ++n) {
+      yl = io[n].l - xl + r * yl;
+      xl = io[n].l;
+      yr = io[n].r - xr + r * yr;
+      xr = io[n].r;
+      io[n].l = yl;
+      io[n].r = yr;
+    }
+    x_[0] = xl; y_[0] = yl; x_[1] = xr; y_[1] = yr;
+  }
+ private:
+  float x_[2];
+  float y_[2];
+};
 
 // One-pole lowpass coefficient for a given time constant in samples:
 // 1 - exp(-1 / t), with exp computed through the pitch-ratio tables.

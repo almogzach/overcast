@@ -4,8 +4,11 @@
 // global resonance loop, solved with zero-delay feedback (topology-preserving
 // transform, Zavalishin). Light fixed resonance gives the soft Juno "glow"
 // at the cutoff without ever ringing; the passband gain is compensated so
-// the bass stays full. A gentle saturator at the cascade input rounds off
-// peaks (< 0.2 dB at normal levels). Coefficients are interpolated per
+// the bass stays full. A gentle saturator at the cascade input only rounds
+// off extreme peaks: at v1.0's drive every engine stays above 50 dB
+// signal-to-distortion at full level (v0.9's 0.35 measured 35 to 40 dB on
+// the choir and strings, and 31 dB on bright DX7 brass; see
+// poly4/test/headroom_test.cc). Coefficients are interpolated per
 // sample, so cutoff sweeps have no stepping.
 
 #ifndef POLY4_DSP_JUNO_FILTER_H_
@@ -18,7 +21,7 @@
 namespace poly4 {
 
 const float kJunoResonance = 1.2f;   // loop gain (self-oscillation at 4)
-const float kJunoDrive = 0.35f;      // saturator scale (lower = cleaner)
+const float kJunoDrive = 0.12f;      // saturator scale (lower = cleaner)
 const float kJunoMaxCutoff = 0.45f;  // x sample rate
 
 class JunoFilter {
@@ -59,6 +62,7 @@ class JunoFilter {
       {
         float S = B * (G3 * s0l + G2 * s1l + G * s2l + s3l);
         float u = (io[n].l * compensation - k * S) * inverse;
+        POLY4_PROBE(PROBE_FILTER_SAT, u);
         u = SoftSat(u * drive) * drive_inverse;
         float v = (u - s0l) * G; float y0 = v + s0l; s0l = y0 + v;
         v = (y0 - s1l) * G; float y1 = v + s1l; s1l = y1 + v;
@@ -70,6 +74,7 @@ class JunoFilter {
       {
         float S = B * (G3 * s0r + G2 * s1r + G * s2r + s3r);
         float u = (io[n].r * compensation - k * S) * inverse;
+        POLY4_PROBE(PROBE_FILTER_SAT, u);
         u = SoftSat(u * drive) * drive_inverse;
         float v = (u - s0r) * G; float y0 = v + s0r; s0r = y0 + v;
         v = (y0 - s1r) * G; float y1 = v + s1r; s1r = y1 + v;
