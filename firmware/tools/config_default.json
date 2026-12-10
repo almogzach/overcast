@@ -1,0 +1,666 @@
+{
+ "version": 4,
+ "tables": [
+  {
+   "name": "Lush",
+   "chords": [
+    {
+     "name": "maj7",
+     "cents": [
+      0,
+      400,
+      700,
+      1100
+     ]
+    },
+    {
+     "name": "maj9",
+     "cents": [
+      0,
+      400,
+      1100,
+      1400
+     ]
+    },
+    {
+     "name": "add9",
+     "cents": [
+      0,
+      400,
+      700,
+      1400
+     ]
+    },
+    {
+     "name": "6/9",
+     "cents": [
+      0,
+      400,
+      900,
+      1400
+     ]
+    },
+    {
+     "name": "maj7#11",
+     "cents": [
+      0,
+      400,
+      1100,
+      1800
+     ]
+    },
+    {
+     "name": "m7",
+     "cents": [
+      0,
+      300,
+      700,
+      1000
+     ]
+    },
+    {
+     "name": "m9",
+     "cents": [
+      0,
+      300,
+      1000,
+      1400
+     ]
+    },
+    {
+     "name": "m(add9)",
+     "cents": [
+      0,
+      300,
+      700,
+      1400
+     ]
+    },
+    {
+     "name": "m11",
+     "cents": [
+      0,
+      300,
+      1000,
+      1700
+     ]
+    },
+    {
+     "name": "9sus4",
+     "cents": [
+      0,
+      500,
+      1000,
+      1400
+     ]
+    },
+    {
+     "name": "sus2",
+     "cents": [
+      0,
+      200,
+      700,
+      1200
+     ]
+    },
+    {
+     "name": "quartal",
+     "cents": [
+      0,
+      500,
+      1000,
+      1500
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Just / Drone",
+   "chords": [
+    {
+     "name": "fifth drone",
+     "cents": [
+      0,
+      702,
+      1200,
+      1902
+     ]
+    },
+    {
+     "name": "just major",
+     "cents": [
+      0,
+      386,
+      702,
+      1200
+     ]
+    },
+    {
+     "name": "just minor",
+     "cents": [
+      0,
+      316,
+      702,
+      1200
+     ]
+    },
+    {
+     "name": "just maj7",
+     "cents": [
+      0,
+      386,
+      702,
+      1088
+     ]
+    },
+    {
+     "name": "harmonic 7th",
+     "cents": [
+      0,
+      386,
+      702,
+      969
+     ]
+    },
+    {
+     "name": "just add9",
+     "cents": [
+      0,
+      386,
+      702,
+      1404
+     ]
+    },
+    {
+     "name": "just minor 9",
+     "cents": [
+      0,
+      316,
+      702,
+      1404
+     ]
+    },
+    {
+     "name": "8:9:10:12",
+     "cents": [
+      0,
+      204,
+      386,
+      702
+     ]
+    },
+    {
+     "name": "just sus4",
+     "cents": [
+      0,
+      498,
+      702,
+      1200
+     ]
+    },
+    {
+     "name": "stacked fifths",
+     "cents": [
+      0,
+      702,
+      1404,
+      1902
+     ]
+    },
+    {
+     "name": "4:6:7:9",
+     "cents": [
+      0,
+      702,
+      969,
+      1404
+     ]
+    },
+    {
+     "name": "6:7:9:11",
+     "cents": [
+      0,
+      267,
+      702,
+      1049
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Neo-Riemannian",
+   "chords": [
+    {
+     "name": "C",
+     "cents": [
+      0,
+      400,
+      700,
+      1200
+     ]
+    },
+    {
+     "name": "Cm",
+     "cents": [
+      0,
+      300,
+      700,
+      1200
+     ]
+    },
+    {
+     "name": "Ab",
+     "cents": [
+      0,
+      300,
+      800,
+      1200
+     ]
+    },
+    {
+     "name": "Abm",
+     "cents": [
+      300,
+      800,
+      1100,
+      1500
+     ]
+    },
+    {
+     "name": "E",
+     "cents": [
+      400,
+      800,
+      1100,
+      1600
+     ]
+    },
+    {
+     "name": "Em",
+     "cents": [
+      400,
+      700,
+      1100,
+      1600
+     ]
+    },
+    {
+     "name": "G",
+     "cents": [
+      200,
+      700,
+      1100,
+      1400
+     ]
+    },
+    {
+     "name": "Gm",
+     "cents": [
+      200,
+      700,
+      1000,
+      1400
+     ]
+    },
+    {
+     "name": "Eb",
+     "cents": [
+      300,
+      700,
+      1000,
+      1500
+     ]
+    },
+    {
+     "name": "Ebm",
+     "cents": [
+      300,
+      600,
+      1000,
+      1500
+     ]
+    },
+    {
+     "name": "B",
+     "cents": [
+      300,
+      600,
+      1100,
+      1500
+     ]
+    },
+    {
+     "name": "Bm",
+     "cents": [
+      200,
+      600,
+      1100,
+      1400
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Quarter-tone / Maqam",
+   "chords": [
+    {
+     "name": "neutral triad",
+     "cents": [
+      0,
+      350,
+      700,
+      1200
+     ]
+    },
+    {
+     "name": "rast 7",
+     "cents": [
+      0,
+      350,
+      700,
+      1050
+     ]
+    },
+    {
+     "name": "bayati cluster",
+     "cents": [
+      0,
+      150,
+      500,
+      700
+     ]
+    },
+    {
+     "name": "bayati open",
+     "cents": [
+      0,
+      500,
+      700,
+      1350
+     ]
+    },
+    {
+     "name": "saba",
+     "cents": [
+      0,
+      150,
+      300,
+      1000
+     ]
+    },
+    {
+     "name": "hijaz",
+     "cents": [
+      0,
+      400,
+      700,
+      1300
+     ]
+    },
+    {
+     "name": "sikah",
+     "cents": [
+      0,
+      350,
+      550,
+      1050
+     ]
+    },
+    {
+     "name": "neutral seconds",
+     "cents": [
+      0,
+      150,
+      350,
+      550
+     ]
+    },
+    {
+     "name": "neutral 6/9",
+     "cents": [
+      0,
+      350,
+      850,
+      1550
+     ]
+    },
+    {
+     "name": "wide neutral",
+     "cents": [
+      0,
+      700,
+      1050,
+      1550
+     ]
+    },
+    {
+     "name": "neutral fourths",
+     "cents": [
+      0,
+      550,
+      1050,
+      1550
+     ]
+    },
+    {
+     "name": "bright neutral",
+     "cents": [
+      0,
+      350,
+      1050,
+      1550
+     ]
+    }
+   ]
+  }
+ ],
+ "note_values": [
+  {
+   "name": "1/32",
+   "beats": 0.125
+  },
+  {
+   "name": "1/16T",
+   "beats": 0.16666666666666666
+  },
+  {
+   "name": "1/16",
+   "beats": 0.25
+  },
+  {
+   "name": "1/8T",
+   "beats": 0.3333333333333333
+  },
+  {
+   "name": "1/16.",
+   "beats": 0.375
+  },
+  {
+   "name": "1/8",
+   "beats": 0.5
+  },
+  {
+   "name": "1/4T",
+   "beats": 0.6666666666666666
+  },
+  {
+   "name": "1/8.",
+   "beats": 0.75
+  },
+  {
+   "name": "1/4",
+   "beats": 1.0
+  },
+  {
+   "name": "1/4.",
+   "beats": 1.5
+  },
+  {
+   "name": "1/2",
+   "beats": 2.0
+  },
+  {
+   "name": "1/1",
+   "beats": 4.0
+  }
+ ],
+ "engine_names": [
+  "Ensemble Strings",
+  "Tonewheel Organ",
+  "Vox Choir",
+  "FM Glass Pad"
+ ],
+ "slot_engine": [
+  0,
+  1,
+  2,
+  3
+ ],
+ "slot_values": [
+  {
+   "TIMBRE": 0.35,
+   "CHARACTER": 0.2,
+   "CUTOFF": 0.3869759922918539,
+   "CHORD": 0.5416666666666666,
+   "VOICING": 0.3125,
+   "TABLE": 0.125,
+   "ATTACK": 0.0,
+   "RELEASE": 0.30376396902828084,
+   "ENV_FILTER": 0.6,
+   "DRIFT": 0.15
+  },
+  {
+   "TIMBRE": 0.14285714285714285,
+   "CHARACTER": 0.5,
+   "CUTOFF": 0.8,
+   "CHORD": 0.2916666666666667,
+   "VOICING": 0.6875,
+   "TABLE": 0.125,
+   "ATTACK": 0.44747283625411255,
+   "RELEASE": 0.5654120103239064,
+   "ENV_FILTER": 0.0,
+   "DRIFT": 0.25
+  },
+  {
+   "TIMBRE": 0.5,
+   "CHARACTER": 0.4,
+   "CUTOFF": 0.85,
+   "CHORD": 0.4583333333333333,
+   "VOICING": 0.6875,
+   "TABLE": 0.375,
+   "ATTACK": 0.8176145045277415,
+   "RELEASE": 0.9035871978920726,
+   "ENV_FILTER": 0.0,
+   "DRIFT": 0.55
+  },
+  {
+   "TIMBRE": 0.875,
+   "CHARACTER": 0.35,
+   "CUTOFF": 0.9,
+   "CHORD": 0.375,
+   "VOICING": 0.4375,
+   "TABLE": 0.125,
+   "ATTACK": 0.0,
+   "RELEASE": 0.6763503751363326,
+   "ENV_FILTER": 0.0,
+   "DRIFT": 0.15
+  }
+ ],
+ "slot_drone": [
+  0,
+  1,
+  1,
+  0
+ ],
+ "layer_map": {
+  "SYNTH": [
+   "CHORD",
+   "VOICING",
+   "CUTOFF",
+   "TIMBRE",
+   "CHARACTER"
+  ],
+  "SYNTH_SHIFT": [
+   "TABLE",
+   "DRIFT",
+   "ATTACK",
+   "RELEASE",
+   "ENV_FILTER"
+  ],
+  "FX_1": [
+   "DELAY_TIME",
+   "DELAY_FEEDBACK",
+   "DELAY_TONE",
+   "DELAY_WOW",
+   "DELAY_MIX"
+  ],
+  "FX_2": [
+   "CHORUS_RATE",
+   "CHORUS_DEPTH",
+   "CHORUS_TONE",
+   "CHORUS_MODE",
+   "CHORUS_MIX"
+  ],
+  "FX_3": [
+   "REVERB_PREDELAY",
+   "REVERB_DECAY",
+   "REVERB_TONE",
+   "REVERB_MOD",
+   "REVERB_MIX"
+  ],
+  "FX_4": [
+   "VOLUME",
+   "GLIDE",
+   "MASTER_FILTER",
+   "TAPE",
+   "GLOBAL_MIX"
+  ]
+ },
+ "cv_map": [
+  "CHORD",
+  "TIMBRE",
+  "REVERB_MIX"
+ ],
+ "chord_cv_mode": 0,
+ "clock_ppqn": 1,
+ "octave_lock_default": 0,
+ "root_at_noon": 24,
+ "led_brightness": 0.6274509803921569,
+ "output_level": 0.891140476699118,
+ "voct_quantize": 1,
+ "param_default": {
+  "TIMBRE": 0.5,
+  "CHARACTER": 0.5,
+  "CUTOFF": 0.8,
+  "CHORD": 0.041666666666666664,
+  "VOICING": 0.6875,
+  "TABLE": 0.125,
+  "ATTACK": 0.63,
+  "RELEASE": 0.738,
+  "ENV_FILTER": 0.0,
+  "DRIFT": 0.4,
+  "SPREAD": 0.7,
+  "DELAY_TIME": 0.62,
+  "DELAY_FEEDBACK": 0.4,
+  "DELAY_TONE": 0.5,
+  "DELAY_WOW": 0.0,
+  "DELAY_MIX": 0.3,
+  "CHORUS_RATE": 0.35,
+  "CHORUS_DEPTH": 0.5,
+  "CHORUS_TONE": 0.5,
+  "CHORUS_MODE": 0.125,
+  "CHORUS_MIX": 0.0,
+  "REVERB_PREDELAY": 0.35,
+  "REVERB_DECAY": 0.55,
+  "REVERB_TONE": 0.5,
+  "REVERB_MOD": 0.4,
+  "REVERB_MIX": 0.35,
+  "VOLUME": 0.5,
+  "WIDTH": 0.5,
+  "MASTER_FILTER": 0.5,
+  "TAPE": 0.0,
+  "GLOBAL_MIX": 1.0,
+  "GLIDE": 0.0
+ },
+ "defaults_id": 2304
+}

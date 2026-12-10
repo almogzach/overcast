@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overcast Setup</title>
+<meta name="claude:search" content="A setup page for Overcast, a four-voice chord synth firmware for the Mutable Instruments Clouds Eurorack module. You remap what each knob does on each screen, pick engines for the four slots, edit the chord tables, set starting values and clock options, then build a flash WAV in the browser and play it into the module. Drawn like the module's dark panel with pink, teal and white knobs and orange and green screen lights.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
+<style>
+/* VOICE everyday tool for a hobbyist's module: exact, calm, hands-on
+   IDEA the Clouds front panel and its patch sheet: screens, knobs, lights
+   PICTURE the panel drawn large; each knob shows its job and starting position for the chosen screen
+   COLOUR panel charcoal band, white page; knob pink, teal, white; LED orange = engine screens, LED green = effect screens
+   TYPE Barlow Semi Condensed for panel lettering and titles + Barlow text
+   LAYOUT laptop: panel left, knob list right in the dark band, sections below in two columns; phone: title, panel, knob list, sections, slim build bar */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121315);--ink:light-dark(#17181a,#ecebe7);--mute:light-dark(#5b5e64,#a2a5ab);--line:light-dark(#e2e3e5,#2c2e33);--card:light-dark(#f4f4f3,#1b1c1f);--plate:#1c1d20;--plate-ink:#eceae4;--plate-mute:#9ea1a7;--pink:#e2557f;--teal:#27a197;--white:#f2f1ec;--orange:#ff8a1d;--green:#2fbf62;--warn:light-dark(#c4302f,#ff6b66);--focus:#3d8bfd}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,"Segoe UI",system-ui,sans-serif;overflow-x:clip;padding-bottom:88px}
+h1,h2,h3{font-family:"Barlow Semi Condensed",Barlow,system-ui,sans-serif;font-weight:600;letter-spacing:-.01em;line-height:1.05;margin:0}
+h2{font-size:32px;text-wrap:balance}
+h3{font-size:20px}
+p{margin:0}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.mute{color:var(--mute)}
+.small{font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--plate);color:var(--plate-ink)}
+.head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;margin-bottom:24px}
+.head h1{font-size:clamp(36px,5vw,52px)}
+.head p{color:var(--plate-mute);max-width:46ch;margin-top:8px}
+.fwtag{font-family:"Barlow Semi Condensed",sans-serif;font-size:15px;border:1px solid #3a3c41;border-radius:999px;padding:6px 14px;color:var(--plate-ink);white-space:nowrap}
+.fwtag b{color:var(--green);font-weight:600}
+.split{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(20px,3vw,44px);align-items:start}
+@media(max-width:860px){.split{grid-template-columns:minmax(0,1fr)}}
+.plate{position:relative;background:linear-gradient(160deg,#2a2b2f,#16171a 70%);border-radius:14px;padding:26px clamp(14px,3vw,30px) 22px;box-shadow:inset 0 1px 0 #3b3d42,0 18px 40px #0007}
+.screw{position:absolute;width:12px;height:12px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#8d9096,#4a4c51 70%);box-shadow:inset 0 0 0 1px #00000055}
+.screw::after{content:"";position:absolute;left:2px;right:2px;top:5px;height:2px;background:#2b2c30;transform:rotate(35deg)}
+.s1{left:10px;top:10px}.s2{right:10px;top:10px}.s3{left:10px;bottom:10px}.s4{right:10px;bottom:10px}
+.prow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 8px 18px}
+.brand{font-family:"Barlow Semi Condensed",sans-serif;font-weight:700;font-size:20px;letter-spacing:.02em}
+.leds{display:flex;gap:10px}
+.led{width:14px;height:14px;border-radius:50%;background:#33353a;box-shadow:inset 0 1px 2px #000a}
+.ledb{border:0;padding:0;cursor:pointer;width:18px;height:18px}
+.led.o{background:var(--orange);box-shadow:0 0 12px var(--orange),inset 0 -2px 3px #b8590d}
+.led.g{background:var(--green);box-shadow:0 0 12px var(--green),inset 0 -2px 3px #17773a}
+.knobs{display:grid;gap:10px 6px;justify-items:center}
+.big{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:12px}
+.sml{grid-template-columns:repeat(4,minmax(0,1fr))}
+.knob{background:none;border:0;padding:6px 2px;display:grid;justify-items:center;gap:6px;color:var(--plate-ink);border-radius:12px;width:100%}
+.knob:hover .cap{filter:brightness(1.08)}
+.knob.sel{background:#ffffff12}
+.knob.fixed{cursor:default}
+.cap{position:relative;border-radius:50%;width:var(--d);height:var(--d);background:radial-gradient(circle at 38% 30%,color-mix(in srgb,var(--c) 70%,white),var(--c) 55%,color-mix(in srgb,var(--c) 70%,black));box-shadow:0 6px 0 color-mix(in srgb,var(--c) 45%,black),0 10px 18px #000b}
+.cap b{position:absolute;inset:0;transform:rotate(var(--rot));transition:transform .35s cubic-bezier(.3,1.4,.5,1)}
+.cap i{position:absolute;left:50%;top:7%;width:4px;height:30%;margin-left:-2px;border-radius:2px;background:#1b1c1f}
+.cap.w i{background:#2c2d31}
+.big .cap{--d:clamp(62px,11vw,88px)}
+.sml .cap{--d:clamp(40px,7vw,54px)}
+.kname{font-family:"Barlow Semi Condensed",sans-serif;font-size:13px;letter-spacing:.04em;color:var(--plate-mute)}
+.kjob{font-family:"Barlow Semi Condensed",sans-serif;font-weight:600;font-size:15px;line-height:1.15;text-align:center;min-height:2.3em}
+.knob.none .kjob{color:var(--plate-mute);font-weight:500}
+.kval{font-size:13px;line-height:1.3;color:var(--plate-mute);text-align:center;margin-top:-4px}
+.kval span{display:block;white-space:nowrap}
+@media(min-width:861px){.plate{position:sticky;top:16px}}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.tab{display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid #3a3c41;background:#232428;color:var(--plate-ink);font-family:"Barlow Semi Condensed",sans-serif;font-size:16px}
+.tab .led{width:10px;height:10px}
+.tab[aria-pressed=true]{background:var(--plate-ink);color:#17181a;border-color:var(--plate-ink)}
+.klist{display:grid;gap:8px}
+.krow{display:grid;grid-template-columns:7.5em minmax(0,1fr);align-items:center;gap:10px}
+.krow label{display:flex;align-items:center;gap:8px;font-family:"Barlow Semi Condensed",sans-serif;font-size:15px;color:var(--plate-ink)}
+.dot{width:12px;height:12px;border-radius:50%;flex:none;background:var(--c)}
+.top select{width:100%;min-height:44px;border-radius:10px;border:1px solid #3a3c41;background:#232428;color:var(--plate-ink);padding:8px 10px;font-size:16px}
+.krow.hl select{border-color:var(--plate-ink)}
+.cvhead{margin:22px 0 10px;font-family:"Barlow Semi Condensed",sans-serif;font-size:18px;font-weight:600}
+.note{color:var(--plate-mute);font-size:14px;margin-top:10px}
+.warns{margin-top:12px;display:grid;gap:6px}
+.warns p{font-size:14px;color:#ffb3a8}
+.nav{display:flex;gap:6px 18px;flex-wrap:wrap;margin-top:28px;font-family:"Barlow Semi Condensed",sans-serif;font-size:16px}
+.nav a{color:var(--plate-ink);text-decoration:none;border-bottom:1px solid #4a4c51;padding:6px 0}
+</style>
+<header class="band top">
+ <div class="wrap">
+  <div class="head">
+   <div>
+    <h1>Overcast setup</h1>
+    <p>Change what the knobs do, the engines, the chord tables and the starting values. Then build a flash file and play it into Clouds.</p>
+   </div>
+   <span class="fwtag">for firmware <b>v0.9</b> · setup format 4</span>
+  </div>
+  <div class="split">
+   <div class="plate" id="plate" aria-label="Clouds panel with the knobs of the chosen screen">
+    <span class="screw s1"></span><span class="screw s2"></span><span class="screw s3"></span><span class="screw s4"></span>
+    <div class="prow"><span class="brand" id="brand">Overcast</span><div class="leds" id="leds"></div></div>
+    <div class="knobs big" id="bigknobs"></div>
+    <div class="knobs sml" id="smlknobs"></div>
+   </div>
+   <div>
+    <div class="tabs" id="tabs" role="group" aria-label="Screen"></div>
+    <div class="klist" id="klist"></div>
+    <div class="cvhead">CV jacks</div>
+    <div class="klist" id="cvlist"></div>
+    <p class="note">PITCH and V/OCT are always the chord root. The POSITION and DENSITY jacks are wired into their knobs, so they move whatever that knob does on the screen in use (POSITION also takes a clock for the delay). TRIG plays the envelope, and the FREEZE jack freezes delay and reverb.</p>
+    <div class="warns" id="mapwarns"></div>
+   </div>
+  </div>
+  <nav class="nav" aria-label="Sections"><a href="#slots">Slots</a><a href="#chords">Chord tables</a><a href="#values">Starting values</a><a href="#clock">Clock and power-on</a><a href="#flash">Build and flash</a><a href="#saved">Saved setups</a></nav>
+ </div>
+</header>
+
+<style>
+section.band{border-bottom:1px solid var(--line)}
+.sh{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 20px;margin-bottom:20px}
+.sh p{color:var(--mute);max-width:62ch}
+.btn{min-height:44px;padding:9px 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:500}
+.btn:hover{border-color:var(--mute)}
+.btn.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.quiet{background:none}
+.field{display:grid;gap:6px}
+.field>span{font-size:14px;color:var(--mute)}
+input[type=text],input[type=number],section select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:8px 10px;font-size:16px;width:100%}
+input[type=range]{width:100%;height:44px;accent-color:var(--ink);margin:0}
+.slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+@media(max-width:980px){.slots{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.slots{grid-template-columns:minmax(0,1fr)}}
+.slot{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:12px}
+.slot h3{display:flex;align-items:center;gap:10px}
+.slot .led{width:12px;height:12px}
+.rng{display:grid;gap:2px}
+.rng .lab{display:flex;justify-content:space-between;gap:10px;font-size:14px}
+.rng .lab span:last-child{color:var(--mute);white-space:nowrap}
+.slot .seg{gap:6px}
+.slot .seg label{flex:1 1 0;justify-content:center;min-height:40px;padding:6px 10px}
+.slot .sub{font-size:13px;color:var(--mute);margin-top:4px;border-top:1px solid var(--line);padding-top:10px}
+</style>
+<section class="band" id="slots">
+ <div class="wrap">
+  <div class="sh"><h2>Slots</h2><p>The four orange screens. Each slot has its own engine, play mode and starting sound: where it is at power-up until you save on the module.</p></div>
+  <div class="slots" id="slotcards"></div>
+ </div>
+</section>
+
+<style>
+.ttabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.ttab{min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-family:"Barlow Semi Condensed",sans-serif;font-size:16px}
+.ttab[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tname{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:14px}
+.tname .field{flex:1 1 16em}
+.chords{display:grid;gap:8px}
+.ch{display:grid;grid-template-columns:2em minmax(7em,1.1fr) repeat(4,minmax(4.2em,.7fr)) minmax(8em,1.2fr) auto auto;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.ch .n{font-family:"Barlow Semi Condensed",sans-serif;font-weight:600;font-size:18px;text-align:center}
+.ch .names{font-size:14px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch input[type=number]{text-align:right;padding-inline:6px}
+.ch .play{width:44px;height:44px;padding:0;border-radius:50%;display:grid;place-items:center}
+.ch .play svg{width:16px;height:16px}
+.chead{display:grid;grid-template-columns:2em minmax(7em,1.1fr) repeat(4,minmax(4.2em,.7fr)) minmax(8em,1.2fr) auto auto;gap:8px;padding:0 10px;font-size:13px;color:var(--mute)}
+@media(max-width:900px){.chead{display:none}.ch{grid-template-columns:2em minmax(0,1fr) auto auto;grid-template-areas:"n name lib play" ". a a a" ". names names names"}.ch .n{grid-area:n}.ch .cname{grid-area:name}.ch .lib{grid-area:lib;max-width:9em}.ch .play{grid-area:play}.ch .notes{grid-area:a;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.ch .names{grid-area:names}}
+@media(min-width:901px){.ch .notes{display:contents}}
+</style>
+<section class="band" id="chords">
+ <div class="wrap">
+  <div class="sh"><h2>Chord tables</h2><p>Twelve 4-note chords per table, in semitones above the root (decimals for microtones: 3.86 = a just major third). Play tries a chord here with the root on C3.</p></div>
+  <div class="ttabs" id="ttabs" role="group" aria-label="Chord table"></div>
+  <div class="tname"><label class="field"><span>Table name (shown on this page only)</span><input type="text" id="tablename" maxlength="40"></label><button class="btn quiet" id="tablereset">Restore this table</button></div>
+  <div class="chead" aria-hidden="true"><span>#</span><span>Name</span><span>Note 1</span><span>Note 2</span><span>Note 3</span><span>Note 4</span><span>Notes from C</span><span>Set to</span><span></span></div>
+  <div class="chords" id="chordrows"></div>
+ </div>
+</section>
+
+<style>
+.vgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 40px}
+@media(max-width:760px){.vgrid{grid-template-columns:minmax(0,1fr)}}
+.vgroup h3{margin-bottom:6px;display:flex;align-items:center;gap:10px}
+.vgroup h3 .led{width:10px;height:10px}
+.vrow{display:grid;grid-template-columns:9em minmax(0,1fr) 7.5em;gap:12px;align-items:center;border-top:1px solid var(--line);min-height:52px}
+.vrow label{font-size:15px}
+.vrow output{font-size:14px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.vrow output small{display:block;color:var(--mute);font-size:13px}
+.fresh{display:flex;gap:14px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:24px}
+.fresh input{width:24px;height:24px;margin-top:2px;flex:none;accent-color:var(--ink)}
+.fresh b{display:block}
+</style>
+<section class="band" id="values">
+ <div class="wrap">
+  <div class="sh"><h2>Starting values</h2><p>Where the effects and the master start until you save on the module (FREEZE + LOAD). Engine values start per slot, under Slots.</p></div>
+  <label class="fresh"><input type="checkbox" id="fresh"><span><b>Start from these values after flashing</b><span class="mute">Off: the module keeps your saved sounds. On: it starts from the values below once, and goes back to keeping saves after your next save. Chord-CV calibration is always kept.</span></span></label>
+  <div class="vgrid" id="vgroups"></div>
+ </div>
+</section>
+
+<style>
+.cgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px 40px}
+@media(max-width:760px){.cgrid{grid-template-columns:minmax(0,1fr)}}
+.nv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media(max-width:420px){.nv{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.nvc{display:grid;grid-template-columns:2.4em minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 8px}
+.nvc b{font-family:"Barlow Semi Condensed",sans-serif;text-align:center}
+.nvc input{min-height:38px;padding:4px 6px}
+.opts{display:grid;gap:14px}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg label{position:relative;display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer}
+.seg input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.seg label:has(input:checked){background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.seg label:has(input:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px}
+.chk input{width:22px;height:22px;accent-color:var(--ink)}
+</style>
+<section class="band" id="clock">
+ <div class="wrap">
+  <div class="sh"><h2>Clock and power-on</h2><p>With a clock in the POSITION jack, the delay-time knob picks one of these twelve note values.</p></div>
+  <div class="cgrid">
+   <div class="opts">
+    <label class="field"><span>Clock pulses per beat (quarter note)</span><select id="ppqn"></select></label>
+    <div><div class="field"><span>Delay note values (name and length in beats; ¼ note = 1)</span></div><div class="nv" id="notevals" style="margin-top:8px"></div><button class="btn quiet" id="nvreset" style="margin-top:10px">Restore note values</button></div>
+   </div>
+   <div class="opts">
+    <label class="field"><span>PITCH at noon (with 0 V at V/OCT)</span><select id="noon"></select></label>
+    <label class="chk"><input type="checkbox" id="octlock">Octave lock on at power-on</label>
+    <label class="chk"><input type="checkbox" id="vquant">Snap V/OCT to semitones</label>
+    <div class="field"><span>Chord CV (when a CV jack controls the chord)</span><div class="seg" id="ccvmode"></div></div>
+    <div class="rng"><div class="lab"><span>Output level</span><span id="outv"></span></div><input type="range" id="outlvl" min="128" max="255" step="1" aria-label="Output level"></div>
+    <div class="rng"><div class="lab"><span>Light brightness</span><span id="ledv"></span></div><input type="range" id="ledlvl" min="26" max="255" step="1" aria-label="Light brightness"></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<style>
+.flash{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px 44px;align-items:start}
+@media(max-width:860px){.flash{grid-template-columns:minmax(0,1fr)}}
+.kind{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px}
+@media(max-width:480px){.kind{grid-template-columns:minmax(0,1fr)}}
+.kind label{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--card);cursor:pointer}
+.kind input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--ink)}
+.kind b{font-family:"Barlow Semi Condensed",sans-serif;font-size:19px}
+.kind span{grid-column:2;font-size:14px;color:var(--mute)}
+.kind label:has(input:checked){border-color:var(--ink)}
+.result{border-radius:14px;background:var(--plate);color:var(--plate-ink);padding:18px;display:grid;gap:12px;margin-top:14px}
+.result .big{font-family:"Barlow Semi Condensed",sans-serif;font-size:clamp(26px,4vw,34px);font-weight:600;line-height:1.1}
+.result audio{width:100%}
+.result .row{display:flex;flex-wrap:wrap;gap:8px}
+.result .btn{background:#2a2b2f;border-color:#3a3c41;color:var(--plate-ink)}
+.checks{display:grid;gap:4px;font-size:14px;color:var(--plate-mute)}
+.checks span::before{content:"✓ ";color:var(--green)}
+.err{color:var(--warn);font-size:15px}
+.steps{display:grid;gap:12px;counter-reset:s;margin:0;padding:0;list-style:none}
+.steps li{display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;align-items:start}
+.steps li::before{counter-increment:s;content:counter(s);width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--bg);font-family:"Barlow Semi Condensed",sans-serif;font-weight:600}
+.lights{display:inline-flex;gap:5px;vertical-align:middle;margin-left:4px}
+.lights i{width:11px;height:11px;border-radius:50%;background:var(--line)}
+.changes{margin:16px 0 0;padding-left:1.2em;font-size:15px;max-height:16em;overflow:auto}
+.changes li{margin:2px 0}
+</style>
+<section class="band" id="flash">
+ <div class="wrap">
+  <div class="sh"><h2>Build and flash</h2><p>The flash file is made here in the browser from the v0.9 firmware and this setup. Nothing is sent anywhere.</p></div>
+  <div class="flash">
+   <div>
+    <div class="kind" role="radiogroup" aria-label="Flash type">
+     <label><input type="radio" name="kind" value="full" checked><b>Full flash</b><span>Firmware v0.9 and this setup, about 89 s. Use it the first time, and whenever the module runs older firmware.</span></label>
+     <label><input type="radio" name="kind" value="quick"><b>Quick flash</b><span>This setup only, about 22 s. Needs Overcast v0.9 or later already on the module.</span></label>
+    </div>
+    <button class="btn main" id="build" style="width:100%">Build flash file</button>
+    <div class="result" id="result" hidden></div>
+    <p class="mute small" style="margin-top:12px" id="changecount"></p>
+    <ul class="changes" id="changes"></ul>
+   </div>
+   <div>
+    <h3 style="margin-bottom:14px">Flashing</h3>
+    <ol class="steps">
+     <li><span>Patch your phone or computer's headphone output into <b>IN L</b>. Use a cable, not Bluetooth, and switch off sound effects and equalisers.</span></li>
+     <li><span>Hold <b>FREEZE</b> while you power on the rack. The FREEZE light blinks slowly: it's waiting.</span></li>
+     <li><span>Play the file at about 75% volume. Aim for <b>2–3 lights</b><span class="lights" aria-hidden="true"><i style="background:var(--green)"></i><i style="background:var(--green)"></i><i style="background:var(--orange)"></i><i></i></span>, orange at most. Trim with IN GAIN.</span></li>
+     <li><span>The module restarts by itself. A green fill, then green flashes: done. Orange flashes mean the setup wasn't valid for this firmware, so the module runs its built-in defaults.</span></li>
+     <li><span>Four red blinks during the update: press FREEZE, adjust the level and play again. If a quick flash leaves the module dark, it was running older firmware: play the full flash.</span></li>
+    </ol>
+   </div>
+  </div>
+ </div>
+</section>
+
+<style>
+.saved{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px 44px}
+@media(max-width:760px){.saved{grid-template-columns:minmax(0,1fr)}}
+.saverow{display:flex;gap:8px;flex-wrap:wrap}
+.saverow input{flex:1 1 12em}
+.slist{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
+.slist li{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border:1px solid var(--line);border-radius:12px;padding:8px 10px 8px 14px;background:var(--card)}
+.slist li b{flex:1 1 10em;font-weight:500;overflow-wrap:anywhere}
+.slist li small{color:var(--mute);white-space:nowrap}
+.slist li.cur{border-color:var(--ink)}
+.io{display:flex;gap:8px;flex-wrap:wrap}
+</style>
+<section class="band" id="saved">
+ <div class="wrap">
+  <div class="sh"><h2>Saved setups</h2><p id="storewhere">Saved in this browser.</p></div>
+  <div class="saved">
+   <div>
+    <div class="saverow"><input type="text" id="setupname" maxlength="60" aria-label="Setup name" placeholder="Setup name"><button class="btn main" id="save">Save setup</button></div>
+    <ul class="slist" id="slist"></ul>
+   </div>
+   <div class="opts">
+    <p class="mute">Export a setup as a small .json file to keep it or move it to another device. Import reads one back.</p>
+    <div class="io"><button class="btn" id="export">Export .json</button><label class="btn" style="display:inline-flex;align-items:center">Import .json<input type="file" id="import" accept=".json,application/json" hidden></label><button class="btn quiet" id="factory">Back to factory setup</button></div>
+    <p class="err" id="ioerr" role="status"></p>
+   </div>
+  </div>
+ </div>
+</section>
+
+<footer class="band foot">
+ <div class="wrap">
+  <p><b>Overcast for Clouds</b>: alternative firmware for the Mutable Instruments Clouds module. Source, manual and releases: <a href="https://github.com/almogzach/overcast">github.com/almogzach/overcast</a>.</p>
+  <p class="mute">Unofficial: not made or endorsed by Mutable Instruments. Built on Émilie Gillet's open-source Clouds code (MIT License).</p>
+ </div>
+</footer>
+<style>.foot p{margin:0 0 6px;font-size:15px}.foot a{color:inherit}</style>
+
+<style>
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--plate);color:var(--plate-ink);border-top:1px solid #34363b;padding:10px max(5vw,16px) calc(10px + env(safe-area-inset-bottom,0px))}
+.bar .wrap{display:flex;align-items:center;gap:12px;justify-content:space-between}
+.bar p{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar p b{font-family:"Barlow Semi Condensed",sans-serif;font-size:17px}
+.bar a{flex:none;min-height:44px;display:inline-flex;align-items:center;padding:0 16px;border-radius:10px;background:var(--plate-ink);color:#17181a;text-decoration:none;font-weight:600}
+.loading{font-size:14px;color:var(--plate-mute)}
+</style>
+<div class="bar" role="region" aria-label="Setup status"><div class="wrap"><p id="barline"><span class="loading" id="loadline">Loading the firmware…</span></p><a href="#flash">Build flash file</a></div></div>
+
+<script src="poly4_flash.js"></script>
+<script>
+{
+const F = window.Poly4Flash;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clone = o => JSON.parse(JSON.stringify(o));
+const DRAFT_KEY = 'poly4.setup.draft.v1', LIST_KEY = 'poly4.setups.v1';
+const store = { get(k){ try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
+                set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+
+const LABEL = {TIMBRE:'Timbre',CHARACTER:'Character',CUTOFF:'Filter cutoff',CHORD:'Chord',VOICING:'Spread (voicing)',TABLE:'Chord table',ATTACK:'Attack',RELEASE:'Release',ENV_FILTER:'Envelope → filter',DRIFT:'Drift',SPREAD:'Stereo spread',DELAY_TIME:'Delay time',DELAY_FEEDBACK:'Feedback',DELAY_TONE:'Delay tone',DELAY_WOW:'Wow and flutter',DELAY_MIX:'Delay mix',CHORUS_RATE:'Chorus rate',CHORUS_DEPTH:'Chorus depth',CHORUS_TONE:'Chorus tone',CHORUS_MODE:'Chorus mode',CHORUS_MIX:'Chorus mix',REVERB_PREDELAY:'Pre-delay',REVERB_DECAY:'Reverb decay',REVERB_TONE:'Reverb tone',REVERB_MOD:'Reverb mod',REVERB_MIX:'Reverb mix',VOLUME:'Volume',WIDTH:'Width',MASTER_FILTER:'DJ filter',TAPE:'Tape',GLOBAL_MIX:'Global dry/wet',GLIDE:'Glide'};
+const GROUPS = [
+  ['Engine (each slot)', ['CHORD','VOICING','TABLE','CUTOFF','TIMBRE','CHARACTER','ATTACK','RELEASE','ENV_FILTER','DRIFT'], 'o'],
+  ['Voices', ['SPREAD'], 'o'],
+  ['Delay', ['DELAY_TIME','DELAY_FEEDBACK','DELAY_TONE','DELAY_WOW','DELAY_MIX'], 'g'],
+  ['Chorus', ['CHORUS_RATE','CHORUS_DEPTH','CHORUS_TONE','CHORUS_MODE','CHORUS_MIX'], 'g'],
+  ['Reverb', ['REVERB_PREDELAY','REVERB_DECAY','REVERB_TONE','REVERB_MOD','REVERB_MIX'], 'g'],
+  ['Master', ['VOLUME','GLIDE','WIDTH','MASTER_FILTER','TAPE','GLOBAL_MIX'], 'g']];
+const SLOTP = ['CHORD','VOICING','TABLE','CUTOFF','TIMBRE','CHARACTER','ATTACK','RELEASE','ENV_FILTER','DRIFT'];
+const noteName = m => NOTE[((m % 12) + 12) % 12].replace('♯', '#').replace('♭', 'b') + (Math.floor(m / 12) - 1);
+const SCREENS = [
+  ['SYNTH','Engine','o',0],['SYNTH_SHIFT','Engine + LOAD held','o',0],
+  ['FX_1','Delay','g',0],['FX_2','Chorus','g',1],['FX_3','Reverb','g',2],['FX_4','Master','g',3]];
+const KNOB = {POSITION:['POSITION','var(--pink)'],SIZE:['SIZE','var(--teal)'],PITCH:['PITCH','var(--white)'],'IN GAIN':['IN GAIN','var(--pink)'],DENSITY:['DENSITY','var(--pink)'],TEXTURE:['TEXTURE','var(--teal)'],BLEND:['BLEND','var(--white)']};
+const ENGINES = [
+  ['Ensemble Strings','Detune and brightness','Ensemble depth'],
+  ['Tonewheel Organ','8 drawbar registrations','Rotary: off, slow, fast'],
+  ['Vox Choir','Vowel, oo to ee','Chest to head voice'],
+  ['FM Glass Pad','Ratio path 1:1 to 1:7','Brightness, then grit']];
+const VOICINGS = ['Close','Inversion 1','Inversion 2','Inversion 3','Drop-2','Open','Wide','Bass'];
+const CHMODES = ['I','II','I+II','Ensemble'];
+const STEPS = {CHORD:12,VOICING:8,TABLE:4,CHORUS_MODE:4};
+const LIB = [['Major',[0,400,700,1200]],['Minor',[0,300,700,1200]],['maj7',[0,400,700,1100]],['m7',[0,300,700,1000]],['7',[0,400,700,1000]],['maj9',[0,400,1100,1400]],['m9',[0,300,1000,1400]],['add9',[0,400,700,1400]],['m(add9)',[0,300,700,1400]],['6/9',[0,400,900,1400]],['m6',[0,300,700,900]],['sus2',[0,200,700,1200]],['sus4',[0,500,700,1200]],['9sus4',[0,500,1000,1400]],['m11',[0,300,1000,1700]],['maj7#11',[0,400,1100,1800]],['m7b5',[0,300,600,1000]],['dim7',[0,300,600,900]],['Augmented',[0,400,800,1200]],['Power',[0,700,1200,1900]],['Quartal',[0,500,1000,1500]],['Cluster',[0,200,300,500]],['Octaves',[0,1200,2400,3600]],['Just major',[0,386,702,1200]],['Harmonic 7th',[0,386,702,969]]];
+const NOTE = ['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
+
+let FW = null, BASE = null, FACTORY = null, cfg = null, name = '';
+let screen = 'SYNTH', selKnob = 'POSITION', viewSlot = 0, table = 0, built = null, db = null, uid = null, downloads = null;
+
+// ---- value text -------------------------------------------------------------
+const pct = v => Math.round(v * 100) + '%';
+const sec = s => s < 1 ? Math.round(s * 1000) + ' ms' : (s < 10 ? s.toFixed(1) : Math.round(s)) + ' s';
+const hz = f => f < 1000 ? Math.round(f) + ' Hz' : (f / 1000).toFixed(1) + ' kHz';
+const clockpos = v => { const m = Math.round((7 * 60 + v * 600) / 15) * 15, h = Math.floor(m / 60) % 12 || 12; return h + ':' + String(m % 60).padStart(2, '0'); };
+const stepOf = (p, v) => Math.min(STEPS[p] - 1, Math.floor(v * STEPS[p]));
+function repeats(v){ if (v >= 0.7) return 'endless'; const P = [[0,0],[.1,1],[.2,2],[.3,3],[.4,4],[.5,6],[.6,11],[.7,24]]; for (let i = 1; i < P.length; i++) if (v <= P[i][0]) { const [a,b] = [P[i-1],P[i]]; const r = Math.round(a[1] + (b[1]-a[1]) * (v-a[0]) / (b[0]-a[0])); return r === 1 ? '1 repeat' : r + ' repeats'; } return 'endless'; }
+function show(p, v){
+  switch (p) {
+    case 'CUTOFF': return hz(250 * Math.pow(14400 / 250, v));
+    case 'CHORD': { const t = cfg.tables[stepOf('TABLE', cfg.slot_values[viewSlot].TABLE)], c = stepOf('CHORD', v); return (c + 1) + ' · ' + t.chords[c].name; }
+    case 'VOICING': return VOICINGS[stepOf(p, v)];
+    case 'TABLE': return cfg.tables[stepOf(p, v)].name;
+    case 'ATTACK': return sec(0.005 * Math.pow(2000, v));
+    case 'RELEASE': return sec(0.05 * Math.pow(200, v));
+    case 'DELAY_TIME': return sec(v < .5 ? 0.02 * Math.pow(12.5, 2 * v) : 0.25 * Math.pow(4.8, 2 * v - 1));
+    case 'DELAY_FEEDBACK': return repeats(v);
+    case 'DELAY_TONE': return v < .48 ? 'more bass' : v > .52 ? 'more treble' : 'flat';
+    case 'CHORUS_TONE': return v < .48 ? 'darker' : v > .52 ? 'brighter' : 'flat';
+    case 'REVERB_TONE': return v < .48 ? 'darker' : v > .52 ? 'thinner' : '8 kHz top';
+    case 'DELAY_WOW': return v < .01 ? 'clean' : v < .5 ? 'wow' : 'wow + flutter';
+    case 'CHORUS_MODE': return CHMODES[stepOf(p, v)];
+    case 'REVERB_PREDELAY': return Math.round(120 * Math.pow(v, 1.5)) + ' ms';
+    case 'REVERB_DECAY': return sec(0.8 * Math.pow(25, v));
+    case 'VOLUME': return v < .005 ? 'silent' : (v >= .5 ? '+' : '') + Math.min(6, 20 * Math.log10(2 * v)).toFixed(1) + ' dB';
+    case 'WIDTH': return '×' + (2 * v).toFixed(2);
+    case 'MASTER_FILTER': return v < .48 ? 'low-pass' : v > .52 ? 'high-pass' : 'off';
+    case 'TAPE': return v < .005 ? 'clean' : pct(v);
+    case 'GLIDE': return v < .01 ? 'off' : sec(0.005 * Math.pow(400, v));
+    default: return pct(v);
+  }
+}
+function startValue(p){
+  return SLOTP.includes(p) ? cfg.slot_values[viewSlot][p] : cfg.param_default[p];
+}
+
+// ---- knob map ---------------------------------------------------------------
+function paramOptions(cur){
+  let h = '';
+  for (const [g, ps] of GROUPS) h += '<optgroup label="' + esc(g) + '">' + ps.map(p => '<option value="' + p + '"' + (p === cur ? ' selected' : '') + '>' + esc(LABEL[p]) + '</option>').join('') + '</optgroup>';
+  return h + '<option value="NONE"' + (cur === null ? ' selected' : '') + '>Nothing</option>';
+}
+// A knob on the panel: its name, its job on this screen and where it starts.
+function knobHtml(k, label, p, val, fixed){
+  const [nm, col] = KNOB[k];
+  const none = !fixed && p === null;
+  const rot = (-150 + 300 * val).toFixed(1);
+  const vtxt = fixed || none ? '<span>&nbsp;</span><span>&nbsp;</span>' : '<span>' + esc(show(p, val)) + '</span><span>' + clockpos(val) + '</span>';
+  return '<button class="knob' + (fixed ? ' fixed' : '') + (none ? ' none' : '') + (k === selKnob && !fixed ? ' sel' : '') + '" data-k="' + k + '"' + (fixed ? ' tabindex="-1"' : '') + ' aria-label="' + esc(nm + ': ' + (none ? 'nothing' : label)) + '">' +
+    '<span class="cap' + (col === 'var(--white)' ? ' w' : '') + '" style="--c:' + col + ';--rot:' + rot + 'deg"><b><i></i></b></span>' +
+    '<span class="kname">' + esc(nm) + '</span><span class="kjob">' + esc(none ? 'nothing' : label) + '</span>' +
+    '<span class="kval">' + vtxt + '</span></button>';
+}
+function renderPanel(){
+  const sc = SCREENS.find(s => s[0] === screen);
+  const eng = sc[2] === 'o', lit = eng ? viewSlot : sc[3];
+  $('leds').innerHTML = [0,1,2,3].map(i => eng
+    ? '<button class="led ledb' + (i === lit ? ' o' : '') + '" data-vs="' + i + '" aria-label="Show slot ' + (i + 1) + '" aria-pressed="' + (i === lit) + '"></button>'
+    : '<span class="led' + (i === lit ? ' g' : '') + '"></span>').join('');
+  $('tabs').innerHTML = SCREENS.map(s => '<button class="tab" data-s="' + s[0] + '" aria-pressed="' + (s[0] === screen) + '"><span class="led ' + s[2] + '"></span>' + esc(s[1]) + '</button>').join('');
+  const row = cfg.layer_map[screen];
+  $('brand').textContent = eng ? 'Slot ' + (viewSlot + 1) + ' · ' + ENGINES[cfg.slot_engine[viewSlot]][0].split(' ')[0] : 'Overcast';
+  const k = kn => { const p = row[F.KNOBS.indexOf(kn)]; return knobHtml(kn, p === null ? '' : LABEL[p], p, p === null ? 0 : startValue(p), false); };
+  $('bigknobs').innerHTML = k('POSITION') + k('SIZE') + knobHtml('PITCH', 'Pitch, ' + noteName(cfg.root_at_noon) + ' at noon', null, .5, true);
+  $('smlknobs').innerHTML = knobHtml('IN GAIN', 'Input level', null, .6, true) + k('DENSITY') + k('TEXTURE') + k('BLEND');
+  $('klist').innerHTML = F.KNOBS.map((kn, i) => '<div class="krow' + (kn === selKnob ? ' hl' : '') + '"><label for="map-' + kn + '"><span class="dot" style="--c:' + KNOB[kn][1] + '"></span>' + kn + '</label><select id="map-' + kn + '" data-k="' + kn + '">' + paramOptions(row[i]) + '</select></div>').join('');
+  $('cvlist').innerHTML = ['SIZE CV','TEXTURE CV','BLEND CV'].map((n, i) => '<div class="krow"><label for="cv-' + i + '"><span class="dot" style="--c:' + ['var(--teal)','var(--teal)','var(--white)'][i] + '"></span>' + n + '</label><select id="cv-' + i + '" data-cv="' + i + '">' + paramOptions(cfg.cv_map[i]) + '</select></div>').join('');
+  const warn = [], used = new Set();
+  for (const s of SCREENS) { const r = cfg.layer_map[s[0]], seen = {}; r.forEach(p => { if (p) { used.add(p); if (seen[p]) warn.push(s[1] + ': two knobs do ' + LABEL[p] + '.'); seen[p] = 1; } }); }
+  const lost = F.PARAMS.filter(p => !used.has(p) && !['SPREAD'].includes(p) && !cfg.cv_map.includes(p));
+  if (lost.length) warn.push('Not on any knob or jack: ' + lost.map(p => LABEL[p]).join(', ') + '. These stay at their starting values.');
+  $('mapwarns').innerHTML = warn.map(w => '<p>' + esc(w) + '</p>').join('');
+}
+
+// ---- slots --------------------------------------------------------------------
+function slotControl(s, p){
+  const v = cfg.slot_values[s][p], id = 'sv-' + s + '-' + p, E = ENGINES[cfg.slot_engine[s]];
+  const lab = p === 'TIMBRE' ? 'Timbre: ' + E[1] : p === 'CHARACTER' ? 'Character: ' + E[2] : LABEL[p];
+  if (STEPS[p]) {
+    const n = STEPS[p], t = cfg.tables[stepOf('TABLE', cfg.slot_values[s].TABLE)];
+    const name = i => p === 'CHORD' ? (i + 1) + ' · ' + t.chords[i].name : p === 'VOICING' ? VOICINGS[i] : cfg.tables[i].name;
+    return '<label class="field"><span>' + esc(lab) + '</span><select id="' + id + '" data-sv="' + p + '" data-s="' + s + '">' + Array.from({length: n}, (_, i) => '<option value="' + ((i + .5) / n) + '"' + (stepOf(p, v) === i ? ' selected' : '') + '>' + esc(name(i)) + '</option>').join('') + '</select></label>';
+  }
+  return '<div class="rng"><div class="lab"><label for="' + id + '">' + esc(lab) + '</label><span id="o' + id + '">' + esc(show(p, v)) + '</span></div><input type="range" id="' + id + '" min="0" max="255" step="1" value="' + F.u8(v) + '" data-sv="' + p + '" data-s="' + s + '"></div>';
+}
+function renderSlots(){
+  $('slotcards').innerHTML = [0,1,2,3].map(s => {
+    const e = cfg.slot_engine[s], d = cfg.slot_drone[s];
+    return '<div class="slot"><h3><span class="led o"></span>Slot ' + (s + 1) + '</h3>' +
+      '<label class="field"><span>Engine</span><select data-eng="' + s + '">' + ENGINES.map((x, i) => '<option value="' + i + '"' + (i === e ? ' selected' : '') + '>' + esc(x[0]) + '</option>').join('') + '</select></label>' +
+      '<div class="field"><span>Plays</span><div class="seg">' + [[1,'Drone'],[0,'Triggered']].map(([v, l]) => '<label><input type="radio" name="mode' + s + '" value="' + v + '" data-mode="' + s + '"' + ((d ? 1 : 0) === v ? ' checked' : '') + '>' + l + '</label>').join('') + '</div></div>' +
+      ['CHORD','VOICING','TABLE','CUTOFF','TIMBRE','CHARACTER'].map(p => slotControl(s, p)).join('') +
+      '<p class="sub">Envelope (LOAD held)</p>' +
+      ['ATTACK','RELEASE','ENV_FILTER','DRIFT'].map(p => slotControl(s, p)).join('') + '</div>';
+  }).join('');
+}
+
+// ---- chord tables -------------------------------------------------------------
+function noteNames(cents){
+  return cents.map(c => { const s = c / 100, n = Math.round(s), off = Math.round(c - n * 100), oct = Math.floor(n / 12);
+    return NOTE[((n % 12) + 12) % 12] + (oct > 0 ? '′'.repeat(Math.min(oct, 3)) : oct < 0 ? '₋' : '') + (off ? (off > 0 ? ' +' : ' −') + Math.abs(off) + '¢' : ''); }).join(' ');
+}
+const PLAY = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg>';
+function renderChords(){
+  $('ttabs').innerHTML = cfg.tables.map((t, i) => '<button class="ttab" data-t="' + i + '" aria-pressed="' + (i === table) + '">' + (i + 1) + ' · ' + esc(t.name) + '</button>').join('');
+  $('tablename').value = cfg.tables[table].name;
+  $('chordrows').innerHTML = cfg.tables[table].chords.map((c, i) => '<div class="ch"><span class="n">' + (i + 1) + '</span>' +
+    '<input class="cname" type="text" maxlength="24" value="' + esc(c.name) + '" data-cn="' + i + '" aria-label="Chord ' + (i + 1) + ' name">' +
+    '<span class="notes">' + c.cents.map((x, j) => '<input type="number" step="0.01" min="-24" max="48" value="' + (x / 100) + '" data-ci="' + i + '" data-cj="' + j + '" aria-label="Chord ' + (i + 1) + ' note ' + (j + 1) + ' in semitones">').join('') + '</span>' +
+    '<span class="names" id="nn-' + i + '">' + esc(noteNames(c.cents)) + '</span>' +
+    '<select class="lib" data-lib="' + i + '" aria-label="Set chord ' + (i + 1) + ' to"><option value="">Set to…</option>' + LIB.map((l, k) => '<option value="' + k + '">' + esc(l[0]) + '</option>').join('') + '</select>' +
+    '<button class="btn play" data-play="' + i + '" aria-label="Play chord ' + (i + 1) + '">' + PLAY + '</button></div>').join('');
+}
+let actx = null;
+function playChord(cents){
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const t = actx.currentTime, out = actx.createGain(), lp = actx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 2400; out.gain.setValueAtTime(0, t);
+    out.gain.linearRampToValueAtTime(.16, t + .08); out.gain.setTargetAtTime(0, t + 1.2, .35);
+    lp.connect(out); out.connect(actx.destination);
+    for (const c of cents) for (const d of [-6, 6]) { const o = actx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 130.8128 * Math.pow(2, c / 1200); o.detune.value = d; o.connect(lp); o.start(t); o.stop(t + 2.6); }
+  } catch (e) {}
+}
+
+// ---- starting values ------------------------------------------------------------
+function valueRow(p){
+  const v = cfg.param_default[p], id = 'pv-' + p;
+  const ctl = STEPS[p]
+    ? '<select id="' + id + '" data-pv="' + p + '">' + Array.from({length: STEPS[p]}, (_, i) => { const x = (i + .5) / STEPS[p]; return '<option value="' + x + '"' + (stepOf(p, v) === i ? ' selected' : '') + '>' + esc(show(p, x)) + '</option>'; }).join('') + '</select>'
+    : '<input type="range" id="' + id + '" min="0" max="255" step="1" value="' + F.u8(v) + '" data-pv="' + p + '">';
+  return '<div class="vrow"><label for="' + id + '">' + esc(LABEL[p]) + '</label>' + ctl + '<output id="o-' + p + '">' + (STEPS[p] ? '' : esc(show(p, v)) + '<small>' + clockpos(v) + '</small>') + '</output></div>';
+}
+function renderValues(){
+  $('vgroups').innerHTML = GROUPS.filter(g => !g[0].startsWith('Engine')).map(([g, ps, c]) => '<div class="vgroup"><h3><span class="led ' + c + '"></span>' + esc(g) + '</h3>' + ps.map(valueRow).join('') + '</div>').join('');
+}
+
+// ---- clock and power-on ------------------------------------------------------------
+function renderClock(){
+  const pp = [[1,'1 (one pulse per beat)'],[2,'2 (eighths)'],[4,'4 (sixteenths)'],[24,'24 (MIDI clock, DIN sync 24)'],[48,'48 (DIN sync 48)'],[96,'96']];
+  if (!pp.some(x => x[0] === cfg.clock_ppqn)) pp.push([cfg.clock_ppqn, String(cfg.clock_ppqn)]);
+  $('ppqn').innerHTML = pp.map(([n, l]) => '<option value="' + n + '"' + (n === cfg.clock_ppqn ? ' selected' : '') + '>' + esc(l) + '</option>').join('');
+  $('notevals').innerHTML = cfg.note_values.map((nv, i) => '<div class="nvc"><b>' + (i + 1) + '</b><input type="text" maxlength="8" value="' + esc(nv.name) + '" data-nvn="' + i + '" aria-label="Note value ' + (i + 1) + ' name"><input type="number" min="0.01" max="65" step="0.001" value="' + +nv.beats.toFixed(4) + '" data-nvb="' + i + '" aria-label="Note value ' + (i + 1) + ' beats"></div>').join('');
+  const nn = [12, 24, 36, 48]; if (!nn.includes(cfg.root_at_noon)) nn.push(cfg.root_at_noon);
+  $('noon').innerHTML = nn.sort((a, b) => a - b).map(m => '<option value="' + m + '"' + (m === cfg.root_at_noon ? ' selected' : '') + '>' + noteName(m) + ' (' + (440 * Math.pow(2, (m - 69) / 12)).toFixed(1) + ' Hz)' + (m === 24 ? ', factory' : '') + '</option>').join('');
+  $('ccvmode').innerHTML = [[0,'One chord per semitone'],[1,'Wide: 12 chords across 0–5 V']].map(([v, l]) => '<label><input type="radio" name="ccv" value="' + v + '"' + (cfg.chord_cv_mode === v ? ' checked' : '') + '>' + l + '</label>').join('');
+  $('octlock').checked = !!cfg.octave_lock_default;
+  $('vquant').checked = !!cfg.voct_quantize;
+  $('outlvl').value = F.u8(cfg.output_level); $('ledlvl').value = F.u8(cfg.led_brightness);
+  showLevels();
+}
+function showLevels(){
+  const db = 20 * Math.log10(F.u8(cfg.output_level) / 255);
+  $('outv').textContent = db.toFixed(1) + ' dB · peaks at ' + (db - 1).toFixed(1) + ' dBFS' + (db > -0.6 ? ' (hot)' : '');
+  $('ledv').textContent = pct(F.u8(cfg.led_brightness) / 255);
+}
+
+// ---- changes against the factory setup ------------------------------------------------
+function changes(){
+  const out = [], f = FACTORY;
+  cfg.slot_engine.forEach((e, s) => { if (e !== f.slot_engine[s]) out.push('Slot ' + (s + 1) + ': ' + ENGINES[e][0]); });
+  cfg.slot_values.forEach((sv, s) => SLOTP.forEach(p => { if (F.u8(sv[p]) !== F.u8(f.slot_values[s][p])) { const keep = viewSlot; viewSlot = s; out.push('Slot ' + (s + 1) + ' ' + LABEL[p].toLowerCase() + ': ' + show(p, sv[p])); viewSlot = keep; } }));
+  cfg.slot_drone.forEach((d, s) => { if (!!d !== !!f.slot_drone[s]) out.push('Slot ' + (s + 1) + ': ' + (d ? 'drone' : 'triggered')); });
+  if (cfg.root_at_noon !== f.root_at_noon) out.push('PITCH at noon: ' + noteName(cfg.root_at_noon));
+  for (const s of SCREENS) cfg.layer_map[s[0]].forEach((p, i) => { if (p !== f.layer_map[s[0]][i]) out.push(s[1] + ', ' + F.KNOBS[i] + ': ' + (p ? LABEL[p] : 'nothing')); });
+  cfg.cv_map.forEach((p, i) => { if (p !== f.cv_map[i]) out.push(['SIZE','TEXTURE','BLEND'][i] + ' CV: ' + (p ? LABEL[p] : 'nothing')); });
+  cfg.tables.forEach((t, ti) => t.chords.forEach((c, ci) => { const o = f.tables[ti].chords[ci]; if (c.cents.join() !== o.cents.join()) out.push('Table ' + (ti + 1) + ', chord ' + (ci + 1) + ': ' + c.name + ' (' + noteNames(c.cents) + ')'); }));
+  cfg.note_values.forEach((nv, i) => { if (Math.round(nv.beats * 1000) !== Math.round(f.note_values[i].beats * 1000)) out.push('Note value ' + (i + 1) + ': ' + nv.name + ' = ' + nv.beats + ' beats'); });
+  if (cfg.clock_ppqn !== f.clock_ppqn) out.push('Clock: ' + cfg.clock_ppqn + ' pulses per beat');
+  if (cfg.octave_lock_default !== f.octave_lock_default) out.push('Octave lock at power-on: ' + (cfg.octave_lock_default ? 'on' : 'off'));
+  if (cfg.voct_quantize !== f.voct_quantize) out.push('V/OCT snap: ' + (cfg.voct_quantize ? 'on' : 'off'));
+  if (cfg.chord_cv_mode !== f.chord_cv_mode) out.push('Chord CV: ' + (cfg.chord_cv_mode ? 'wide' : 'per semitone'));
+  if (F.u8(cfg.output_level) !== F.u8(f.output_level)) out.push('Output level: ' + (20 * Math.log10(F.u8(cfg.output_level) / 255)).toFixed(1) + ' dB');
+  if (F.u8(cfg.led_brightness) !== F.u8(f.led_brightness)) out.push('Light brightness: ' + pct(cfg.led_brightness));
+  F.PARAMS.filter(p => !SLOTP.includes(p)).forEach(p => { if (F.u8(cfg.param_default[p]) !== F.u8(f.param_default[p])) out.push('Start ' + LABEL[p] + ': ' + show(p, cfg.param_default[p])); });
+  return out;
+}
+function renderStatus(){
+  const ch = changes();
+  $('barline').innerHTML = '<b>' + esc(name || 'Unsaved setup') + '</b> · ' + (ch.length ? ch.length + ' change' + (ch.length > 1 ? 's' : '') + ' from factory' : 'factory setup');
+  $('changecount').textContent = ch.length ? 'This setup changes ' + ch.length + ' thing' + (ch.length > 1 ? 's' : '') + ' from the factory setup:' : 'This is the factory setup.';
+  $('changes').innerHTML = ch.map(c => '<li>' + esc(c) + '</li>').join('');
+  store.set(DRAFT_KEY, {cfg, name, fresh: $('fresh').checked});
+}
+function renderAll(){ renderPanel(); renderSlots(); renderChords(); renderValues(); renderClock(); renderStatus(); }
+function changed(){ built = null; $('result').hidden = true; renderStatus(); }
+
+// ---- events --------------------------------------------------------------------------
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-vs],[data-s],[data-k],[data-t],[data-play]');
+  if (!t) return;
+  if (t.dataset.vs !== undefined) { viewSlot = +t.dataset.vs; renderPanel(); return; }
+  if (t.dataset.s && t.classList.contains('tab')) { screen = t.dataset.s; renderPanel(); }
+  else if (t.dataset.k && t.classList.contains('knob') && !t.classList.contains('fixed')) { selKnob = t.dataset.k; renderPanel(); const s = $('map-' + selKnob); if (s) s.focus(); }
+  else if (t.dataset.t) { table = +t.dataset.t; renderChords(); }
+  else if (t.dataset.play) playChord(cfg.tables[table].chords[+t.dataset.play].cents);
+});
+document.addEventListener('change', e => {
+  const t = e.target, d = t.dataset;
+  if (d.k !== undefined && t.tagName === 'SELECT') { cfg.layer_map[screen][F.KNOBS.indexOf(d.k)] = t.value === 'NONE' ? null : t.value; selKnob = d.k; renderPanel(); }
+  else if (d.cv !== undefined) { cfg.cv_map[+d.cv] = t.value === 'NONE' ? null : t.value; renderPanel(); }
+  else if (d.eng !== undefined) { cfg.slot_engine[+d.eng] = +t.value; renderSlots(); renderPanel(); }
+  else if (d.mode !== undefined) cfg.slot_drone[+d.mode] = +t.value;
+  else if (d.sv !== undefined && t.tagName === 'SELECT') { cfg.slot_values[+d.s][d.sv] = +t.value; renderSlots(); renderPanel(); }
+  else if (t.id === 'noon') { cfg.root_at_noon = +t.value; renderPanel(); }
+  else if (d.lib !== undefined && t.value !== '') { const c = cfg.tables[table].chords[+d.lib], l = LIB[+t.value]; c.cents = l[1].slice(); c.name = l[0]; renderChords(); renderPanel(); }
+  else if (d.pv !== undefined && t.tagName === 'SELECT') { cfg.param_default[d.pv] = +t.value; renderValues(); renderPanel(); }
+  else if (t.id === 'ppqn') cfg.clock_ppqn = +t.value;
+  else if (t.name === 'ccv') cfg.chord_cv_mode = +t.value;
+  else if (t.id === 'octlock') cfg.octave_lock_default = t.checked ? 1 : 0;
+  else if (t.id === 'vquant') cfg.voct_quantize = t.checked ? 1 : 0;
+  else if (t.id === 'fresh') {}
+  else if (t.name === 'kind') { built = null; $('result').hidden = true; }
+  else return;
+  changed();
+});
+document.addEventListener('input', e => {
+  const t = e.target, d = t.dataset;
+  if (d.sv !== undefined && t.type === 'range') { const sl = +d.s, v = +t.value / 255; cfg.slot_values[sl][d.sv] = v; $('o' + t.id).textContent = show(d.sv, v); if (sl === viewSlot) renderPanel(); }
+  else if (d.pv !== undefined && t.type === 'range') { const v = +t.value / 255; cfg.param_default[d.pv] = v; $('o-' + d.pv).innerHTML = esc(show(d.pv, v)) + '<small>' + clockpos(v) + '</small>'; renderPanel(); }
+  else if (d.cn !== undefined) { cfg.tables[table].chords[+d.cn].name = t.value.trim() || 'chord ' + (+d.cn + 1); renderPanel(); }
+  else if (d.ci !== undefined) { const x = Math.round(parseFloat(t.value) * 100); if (!isFinite(x) || x < -2400 || x > 4800) { t.setCustomValidity('From -24 to 48'); return; } t.setCustomValidity(''); const c = cfg.tables[table].chords[+d.ci]; c.cents[+d.cj] = x; $('nn-' + d.ci).textContent = noteNames(c.cents); }
+  else if (t.id === 'tablename') { cfg.tables[table].name = t.value.trim() || 'Table ' + (table + 1); $('ttabs').children[table].textContent = (table + 1) + ' · ' + cfg.tables[table].name; renderPanel(); }
+  else if (d.nvn !== undefined) cfg.note_values[+d.nvn].name = t.value.trim() || '?';
+  else if (d.nvb !== undefined) { const b = parseFloat(t.value); if (!(b >= 0.001 && b <= 65.535)) { t.setCustomValidity('0.001 to 65'); return; } t.setCustomValidity(''); cfg.note_values[+d.nvb].beats = b; }
+  else if (t.id === 'outlvl') { cfg.output_level = +t.value / 255; showLevels(); }
+  else if (t.id === 'ledlvl') { cfg.led_brightness = +t.value / 255; showLevels(); }
+  else return;
+  changed();
+});
+$('tablereset').onclick = () => { cfg.tables[table] = clone(FACTORY.tables[table]); renderChords(); renderPanel(); changed(); };
+$('nvreset').onclick = () => { cfg.note_values = clone(FACTORY.note_values); renderClock(); changed(); };
+
+// ---- build -----------------------------------------------------------------------------
+function zipStore(fname, data){
+  const nb = new TextEncoder().encode(fname), crc = F.crc32(data), n = data.length;
+  const lh = new Uint8Array(30 + nb.length), ch = new Uint8Array(46 + nb.length), end = new Uint8Array(22);
+  const L = new DataView(lh.buffer), C = new DataView(ch.buffer), E = new DataView(end.buffer);
+  L.setUint32(0, 0x04034b50, true); L.setUint16(4, 20, true); L.setUint16(6, 0x0800, true); L.setUint32(14, crc, true); L.setUint32(18, n, true); L.setUint32(22, n, true); L.setUint16(26, nb.length, true); lh.set(nb, 30);
+  C.setUint32(0, 0x02014b50, true); C.setUint16(4, 20, true); C.setUint16(6, 20, true); C.setUint16(8, 0x0800, true); C.setUint32(16, crc, true); C.setUint32(20, n, true); C.setUint32(24, n, true); C.setUint16(28, nb.length, true); ch.set(nb, 46);
+  E.setUint32(0, 0x06054b50, true); E.setUint16(8, 1, true); E.setUint16(10, 1, true); E.setUint32(12, ch.length, true); E.setUint32(16, lh.length + n, true);
+  return new Blob([lh, data, ch, end], {type: 'application/zip'});
+}
+const safeName = s => (s || 'Overcast setup').replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Overcast setup';
+async function saveFile(fname, blob, plainFallback){
+  if (downloads) { try { await downloads.save({filename: fname, data: blob}); return true; } catch (e) { if (e && e.code === 'declined') return false; throw e; } }
+  if (!window.claude) { const a = document.createElement('a'); a.href = URL.createObjectURL(plainFallback || blob); a.download = plainFallback ? fname.replace(/\.zip$/, '.wav') : fname; document.body.appendChild(a); a.click(); a.remove(); return true; }
+  throw new Error('Saving files isn\'t available in this view. Play the file from this page instead.');
+}
+$('build').onclick = () => {
+  const quick = document.querySelector('input[name=kind]:checked').value === 'quick';
+  const box = $('result'); box.hidden = false; box.innerHTML = '<p>Building…</p>';
+  setTimeout(() => {
+    try {
+      const c = clone(cfg);
+      c.defaults_id = $('fresh').checked ? 1 + Math.floor(Math.random() * 65535) : 0;
+      const errs = F.validateConfig(c);
+      if (errs.length) throw new Error(errs.join(' '));
+      const image = F.patchImage(BASE, c);
+      const wav = F.encodeWav(image, {quick});
+      const url = URL.createObjectURL(new Blob([wav], {type: 'audio/wav'}));
+      if (built && built.url) URL.revokeObjectURL(built.url);
+      const fname = 'Overcast v' + FW.firmware + ' ' + (quick ? 'quick' : 'full') + ' flash - ' + safeName(name);
+      built = {url, wav, fname};
+      box.innerHTML = '<div class="big">' + (quick ? 'Quick flash' : 'Full flash') + ' · ' + F.wavSeconds(wav).toFixed(0) + ' s</div>' +
+        '<audio controls preload="auto" src="' + url + '"></audio>' +
+        '<div class="checks"><span>Setup block packed and sealed (CRC32 ' + F.crc32(image.subarray(F.CONFIG_OFFSET, F.CONFIG_OFFSET + 520)).toString(16).padStart(8, '0') + ')</span><span>Firmware image passes its boot check</span><span>' + (c.defaults_id ? 'Starts from these values once' : 'Keeps your saved sounds') + '</span></div>' +
+        '<div class="row"><button class="btn" id="dlwav">Download (.zip with the WAV)</button></div><p class="err" id="dlerr" role="status"></p>';
+      $('dlwav').onclick = async () => { $('dlerr').textContent = ''; try { await saveFile(fname + '.zip', zipStore(fname + '.wav', wav), new Blob([wav], {type: 'audio/wav'})); } catch (e) { $('dlerr').textContent = e.message || String(e); } };
+    } catch (e) { box.innerHTML = '<p class="err">Can\'t build: ' + esc(e.message || e) + '</p>'; }
+  }, 30);
+};
+
+// ---- saved setups --------------------------------------------------------------------
+const local = () => store.get(LIST_KEY) || [];
+async function listSetups(){
+  if (db && uid) { const snap = await db.collection('data/users/' + uid).get(); return snap.docs.map(d => d.data()).filter(x => x && x.kind === 'poly4-setup'); }
+  return local();
+}
+async function putSetup(rec){
+  if (db && uid) { await db.collection('data/users/' + uid).doc(rec.key).set(rec); return; }
+  const l = local().filter(x => x.key !== rec.key); l.push(rec); store.set(LIST_KEY, l);
+}
+async function dropSetup(key){
+  if (db && uid) { await db.collection('data/users/' + uid).doc(key).delete(); return; }
+  store.set(LIST_KEY, local().filter(x => x.key !== key));
+}
+const keyOf = n => 'setup-' + (n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'untitled').slice(0, 40);
+async function renderSaved(){
+  let l = [];
+  try { l = await listSetups(); } catch (e) { $('ioerr').textContent = 'Saved setups could not be read: ' + (e.message || e); }
+  l.sort((a, b) => (b.saved || '').localeCompare(a.saved || ''));
+  $('slist').innerHTML = l.length ? l.map(r => '<li' + (r.name === name ? ' class="cur"' : '') + '><b>' + esc(r.name) + '</b><small>' + esc((r.saved || '').slice(0, 10)) + '</small><button class="btn" data-load="' + esc(r.key) + '">Load</button><button class="btn quiet" data-del="' + esc(r.key) + '" aria-label="Delete ' + esc(r.name) + '">Delete</button></li>').join('') : '<li class="mute">No saved setups yet.</li>';
+  $('slist').onclick = async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const r = l.find(x => x.key === (b.dataset.load || b.dataset.del)); if (!r) return;
+    if (b.dataset.load) { loadCfg(r.cfg, r.name); }
+    else if (b.dataset.del) { if (b.dataset.sure) { await dropSetup(r.key); renderSaved(); } else { b.dataset.sure = 1; b.textContent = 'Delete for good?'; } }
+  };
+}
+function loadCfg(c, n){
+  try { c = F.upgradeConfig(c); } catch (e) { $('ioerr').textContent = e.message; return false; }
+  const errs = F.validateConfig(c);
+  if (errs.length) { $('ioerr').textContent = 'That setup has problems: ' + errs.join(' '); return false; }
+  cfg = clone(c); name = n || ''; $('setupname').value = name; renderAll(); changed(); renderSaved(); return true;
+}
+$('save').onclick = async () => {
+  const n = $('setupname').value.trim(); if (!n) { $('setupname').focus(); return; }
+  const d = new Date(), stamp = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + ' ' + d.toTimeString().slice(0, 5);
+  name = n; $('ioerr').textContent = '';
+  try { await putSetup({kind: 'poly4-setup', key: keyOf(n), name: n, saved: stamp, firmware: FW.firmware, cfg: clone(cfg)}); } catch (e) { $('ioerr').textContent = 'Not saved: ' + (e.message || e); }
+  renderStatus(); renderSaved();
+};
+$('export').onclick = async () => {
+  $('ioerr').textContent = '';
+  const json = JSON.stringify({poly4_setup: 1, firmware: FW.firmware, name: name || 'Overcast setup', config: cfg}, null, 1);
+  try { await saveFile(safeName(name) + '.json', new Blob([json], {type: 'application/json'})); } catch (e) { $('ioerr').textContent = e.message || String(e); }
+};
+$('import').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { const j = JSON.parse(await f.text()); const c = F.upgradeConfig(j.config || j); $('ioerr').textContent = ''; loadCfg(c, j.name || f.name.replace(/\.json$/i, '')); }
+  catch (err) { $('ioerr').textContent = 'Couldn\'t read that file: ' + (err.message || err); }
+};
+$('factory').onclick = () => { if ($('factory').dataset.sure) { delete $('factory').dataset.sure; $('factory').textContent = 'Back to factory setup'; loadCfg(FACTORY, ''); } else { $('factory').dataset.sure = 1; $('factory').textContent = 'Reset everything above?'; } };
+
+// ---- boot ---------------------------------------------------------------------------------
+async function boot(){
+  try {
+    if (window.POLY4_FIRMWARE) FW = window.POLY4_FIRMWARE;  // offline single-file copy
+    else { const r = await fetch('firmware.json'); if (!r.ok) throw new Error('HTTP ' + r.status); FW = await r.json(); }
+    BASE = Uint8Array.from(atob(FW.image_base64), c => c.charCodeAt(0));
+    if (!F.verifyImage(BASE) || F.crc32(BASE) !== FW.image_crc32) throw new Error('the embedded firmware failed its check');
+    FACTORY = FW.defaults;
+  } catch (e) { $('loadline').textContent = 'The firmware didn\'t load (' + (e.message || e) + '). Reload the page.'; return; }
+  const d = store.get(DRAFT_KEY);
+  cfg = clone(FACTORY);
+  let dc = null; try { dc = d && d.cfg ? F.upgradeConfig(d.cfg) : null; } catch (e) {}
+  if (dc && !F.validateConfig(dc).length) { cfg = dc; name = d.name || ''; $('fresh').checked = !!d.fresh; }
+  $('setupname').value = name;
+  renderAll(); renderSaved();
+  if (window.claude && window.claude.use) {
+    window.claude.use('downloads').then(x => { downloads = x; }).catch(() => {});
+    Promise.all([window.claude.use('db'), window.claude.use('user')]).then(async ([d1, u]) => {
+      if (!d1 || !u) return;
+      const id = await u.id(); if (!id) return;
+      db = d1; uid = id; $('storewhere').textContent = 'Saved to your account: they follow you to the phone and the computer.';
+      renderSaved();
+    }).catch(() => {});
+  }
+}
+boot();
+}
+</script>
+</body>
+</html>
