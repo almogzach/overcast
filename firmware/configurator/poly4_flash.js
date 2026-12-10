@@ -24,7 +24,7 @@
   var PARAM_NONE = 0xff;
   var LAYERS = ['SYNTH', 'SYNTH_SHIFT', 'FX_1', 'FX_2', 'FX_3', 'FX_4'];
   var KNOBS = ['POSITION', 'SIZE', 'DENSITY', 'TEXTURE', 'BLEND'];
-  var NUM_ENGINES = 6;
+  var NUM_ENGINES = 5;
   var NUM_DX_BANKS = 6;
   var NUM_STRINGS_WAVES = 3;
   var CONFIG_MAGIC = 0x46433450;

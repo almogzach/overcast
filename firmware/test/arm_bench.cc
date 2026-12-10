@@ -15,7 +15,7 @@ extern uint32_t _sidata, _sdata, _edata, _sbss, _ebss;
 void __libc_init_array();
 }
 
-static uint8_t delay_buffer[36864 * 3];
+static uint8_t delay_buffer[38912 * 3];
 static int16_t reverb_buffer[kPlateBufferSize] __attribute__((section(".ccmdata")));
 static int16_t predelay_buffer[kPredelaySize] __attribute__((section(".ccmdata")));
 static float ensemble_buffer[kEnsembleBufferSize] __attribute__((section(".ccmdata")));

@@ -172,44 +172,6 @@ static int CalibrateDx() {
   return 0;
 }
 
-// Pluck: per TIMBRE (material), the RMS of the first 300 ms after a strike
-// at CHARACTER noon (3 roots x 2 chords); the decay is left alone. Plucks
-// have sharper peaks than held tones: 4 dB under the others' reference.
-static int CalibratePluck() {
-  static Synth synth;
-  static const float kRoot[3] = { 36.0f, 48.0f, 60.0f };
-  static const int kChord[2] = { 0, 5 };
-  printf("static const float kPluckTrimDb[9] = {\n ");
-  for (int t = 0; t < 9; ++t) {
-    double sum = 0.0;
-    size_t count = 0;
-    for (int r = 0; r < 3; ++r) {
-      for (int c = 0; c < 2; ++c) {
-        synth.Init(ensemble_buffer, rotary_buffer);
-        synth.set_trim_enabled(false);
-        SynthParams p = DefaultParams();
-        p.engine = ENGINE_PLUCK;
-        p.timbre = t / 8.0f;
-        p.character = 0.5f;
-        p.root = kRoot[r];
-        p.chord = kChord[c];
-        StereoFrame out[kBlockSize];
-        for (int b = 0; b < 300; ++b) {
-          synth.Render(p, kDefaultConfig, out, kBlockSize);
-          for (size_t n = 0; n < kBlockSize; ++n) {
-            sum += 0.5 * (out[n].l * out[n].l + out[n].r * out[n].r);
-            ++count;
-          }
-        }
-      }
-    }
-    float db = 10.0f * log10f(static_cast<float>(sum / count) + 1e-20f);
-    printf(" %.2ff%s", kReferenceDb - 4.0f - db, t < 8 ? "," : "");
-  }
-  printf(" };\n");
-  return 0;
-}
-
 // Strings waveforms: level of each waveform over the TIMBRE x CHARACTER grid
 // (power average), to match the pulse modes to the saw.
 static int StringsWaves() {
@@ -255,14 +217,11 @@ int main(int argc, char** argv) {
   if (argc > 1 && std::string(argv[1]) == "--calibrate-dx") {
     return CalibrateDx();
   }
-  if (argc > 1 && std::string(argv[1]) == "--calibrate-pluck") {
-    return CalibratePluck();
-  }
   if (argc > 1 && std::string(argv[1]) == "--strings-waves") {
     return StringsWaves();
   }
   const char* out_dir = argc > 1 ? argv[1] : "poly4/test/out";
-  static const char* kName[ENGINE_LAST] = { "strings", "organ", "choir", "fm", "dx7", "pluck" };
+  static const char* kName[ENGINE_LAST] = { "strings", "organ", "choir", "fm", "dx7" };
   static Synth synth;
 
   // Unison config: every chord of table 0 is 4x the root.
@@ -285,7 +244,6 @@ int main(int argc, char** argv) {
         p.voicing = VOICING_CLOSE;
         p.timbre = kTimbre[t];
         p.character = 0.0f;  // no ensemble / rotary / breath / feedback
-        if (e == ENGINE_PLUCK) p.character = 1.0f;  // longest decay
         if (e == ENGINE_DX) p.character = 0.5f;     // patch as programmed
         char path[256];
         snprintf(path, sizeof(path), "%s/pitch_%s_%d_%d.f32", out_dir, kName[e],

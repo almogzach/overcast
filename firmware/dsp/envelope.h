@@ -79,6 +79,14 @@ class Envelope {
     return value_;
   }
 
+  // Ends an attack or sustain now: straight to the release stage from the
+  // current level (v1.0: switching to a triggered slot).
+  void Release() {
+    if (stage_ == ENV_STAGE_ATTACK || stage_ == ENV_STAGE_SUSTAIN) {
+      stage_ = ENV_STAGE_RELEASE;
+    }
+  }
+
   inline float value() const { return value_; }
   inline EnvelopeStage stage() const { return stage_; }
 

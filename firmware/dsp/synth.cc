@@ -17,28 +17,14 @@ using namespace stmlib;
 
 // DX7: one level for every patch (the patches carry their own levels, like
 // on the DX7): the median of the 96 built-in voices, from
-// poly4/test/engine_test.cc --calibrate-dx. Their spread (10% to 90%) is
-// about 12 dB; the master limiter catches the loudest.
-const float kDxTrimDb = -1.58f;
-
-// Pluck: per TIMBRE (9 points, the material), measured over the first
-// 300 ms after the strike at CHARACTER noon (engine_test --calibrate-pluck),
-// 4 dB under the held engines for the sharper peaks. The decay (CHARACTER)
-// is left alone, as on a real string.
-static const float kPluckTrimDb[9] = {
-  2.05f, -1.38f, -4.37f, -5.45f, -5.29f, -3.66f, -3.57f, -0.67f, -3.25f };
+// poly4/test/engine_test.cc --calibrate-dx (-1.58 dB), plus 3 dB since most
+// voices decay, to sit level with the held engines. Their spread (10% to
+// 90%) is about 12 dB; the master limiter catches the loudest.
+const float kDxTrimDb = 1.42f;
 
 static inline float EngineTrimDb(int engine, float timbre, float character) {
   if (engine == ENGINE_DX) {
     return kDxTrimDb;
-  }
-  if (engine == ENGINE_PLUCK) {
-    float x = timbre * 8.0f;
-    CONSTRAIN(x, 0.0f, 8.0f);
-    int xi = static_cast<int>(x);
-    if (xi > 7) xi = 7;
-    float xf = x - static_cast<float>(xi);
-    return kPluckTrimDb[xi] + (kPluckTrimDb[xi + 1] - kPluckTrimDb[xi]) * xf;
   }
   float x = timbre * 8.0f;
   float y = character * 8.0f;
@@ -67,24 +53,17 @@ static const uint8_t kPermutations[24][4] = {
 static const float kStaticDetune[kNumVoices] = { -0.03f, 0.02f, -0.015f, 0.035f };
 static const float kPan[kNumVoices] = { -0.85f, -0.28f, 0.28f, 0.85f };
 
-// The DX7 algorithm table (3 KB) and one Pluck string (2 KB) live in CCM on
-// the module, the other three strings in RAM.
+// The DX7 algorithm table (3 KB) lives in CCM on the module.
 #ifdef TEST
 static fm::Algorithms<6> dx_algorithms;
-static Half pluck_line_ccm[kPluckLineSize];
 #else
 static fm::Algorithms<6> dx_algorithms __attribute__((section(".ccmdata")));
-static Half pluck_line_ccm[kPluckLineSize] __attribute__((section(".ccmdata")));
 #endif
-static Half pluck_lines_ram[kNumVoices - 1][kPluckLineSize];
 
 void Synth::Init(float* ensemble_buffer, float* rotary_buffer) {
   InitSineTable();
   dx_algorithms.Init();
   dx_.Init(&dx_algorithms);
-  Half* const pluck_lines[kNumVoices] = {
-    pluck_line_ccm, pluck_lines_ram[0], pluck_lines_ram[1], pluck_lines_ram[2] };
-  pluck_.Init(pluck_lines);
   strings_.Init(ensemble_buffer);
   organ_.Init(rotary_buffer);
   choir_.Init(ensemble_buffer);
@@ -108,6 +87,7 @@ void Synth::Init(float* ensemble_buffer, float* rotary_buffer) {
     last_strike_[v] = false;
     held_note_[v] = 48.0f;
   }
+  slot_change_release_ = false;
   for (int v = 0; v < kNumVoices; ++v) {
     target_[v] = pitch_[v] = 48.0f;
     voice_gain_[v] = 1.0f;
@@ -273,7 +253,6 @@ void Synth::RenderEngine(int engine, const VoiceRender& r, StereoFrame* out,
     case ENGINE_CHOIR: choir_.Render(r, out, mono, size); break;
     case ENGINE_FM: fm_.Render(r, out, mono, size); break;
     case ENGINE_DX: dx_.Render(r, out, mono, size); break;
-    case ENGINE_PLUCK: pluck_.Render(r, out, mono, size); break;
     default: strings_.Render(r, out, mono, size); break;
   }
 }
@@ -287,7 +266,18 @@ void Synth::Render(const SynthParams& p, const Config& config,
   struck_ = IsStruckEngine(engine_);
   UpdatePitches(p, config, attack_seconds, size);
 
-  // Envelope.
+  // Envelope. Switching to a triggered slot ends the note: a 30 ms release,
+  // then silence until a trigger or a chord change (v1.0).
+  if (p.slot_changed && !p.drone) {
+    slot_change_release_ = true;
+    envelope_.Release();
+  }
+  if (p.trigger || p.drone) {
+    slot_change_release_ = false;
+  }
+  if (slot_change_release_) {
+    release_seconds = kSlotChangeRelease;
+  }
   envelope_.Configure(attack_seconds, release_seconds);
   if (p.drone) {
     envelope_.set_gate(true);
@@ -341,10 +331,11 @@ void Synth::Render(const SynthParams& p, const Config& config,
   r.envelope = envelope_.value();
 
   // Struck engines: note-ons. A trigger strikes every voice (strummed low
-  // to high if the slot has a strum), so does switching to the engine or to
-  // drone; a voice whose note changed strikes once its pitch has switched.
-  bool strike_all = struck_ && (p.trigger || (p.drone && !previous_drone_) ||
-                                engine_ != last_engine_);
+  // to high if the slot has a strum); so does a drone starting (FREEZE held,
+  // or switching to a drone slot). A voice whose note changed strikes once
+  // its pitch has switched. Switching to a triggered slot strikes nothing.
+  bool strike_all = struck_ && (p.trigger ||
+      (p.drone && (!previous_drone_ || engine_ != last_engine_ || p.slot_changed)));
   previous_drone_ = p.drone;
   last_engine_ = engine_;
   if (strike_all) {

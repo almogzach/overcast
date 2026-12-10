@@ -30,7 +30,7 @@ struct VoiceRender {
   float timbre;                 // 0..1
   float character;              // 0..1
   float envelope;               // 0..1, block value
-  // Struck engines (v1.0: DX7, Pluck).
+  // Struck engines (v1.0: DX7).
   float note[kNumVoices];       // MIDI pitch (with drift)
   bool strike[kNumVoices];      // note-on this block
   bool gate;                    // key held (DX7 envelopes sustain)

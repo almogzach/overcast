@@ -9,7 +9,6 @@
 #include "poly4/dsp/dsp_util.h"
 #include "poly4/dsp/engines.h"
 #include "poly4/dsp/dx_engine.h"
-#include "poly4/dsp/pluck_engine.h"
 #include "poly4/dsp/envelope.h"
 #include "poly4/dsp/juno_filter.h"
 
@@ -33,10 +32,11 @@ struct SynthParams {
   bool trigger;          // TRIG rising edge (or note-change trigger) this block
   bool drone;
   float glide;           // 0 = off, else 5 ms .. 2 s portamento
-  // v1.0, struck engines (DX7, Pluck).
+  // v1.0, struck engines (DX7).
   const uint8_t* bank;   // DX7: the slot's 32-voice bank (NULL = built-in 1)
   float strum;           // 0..1: 0 .. kStrumMaxMs between strings, low to high
   int wave;              // Strings waveform (StringsWave)
+  bool slot_changed;     // the slot changed this block (v1.0)
 };
 
 // Voicing transforms (applied to the 4 ascending chord tones).
@@ -72,6 +72,9 @@ const float kSilentLevel = 0.02f;        // envelope level counted as silent
 // (patch envelopes need a gate; a 5 ms pulse would release them at once).
 const int32_t kStruckMinGateBlocks = 150;  // 150 ms at 1 kHz block rate
 const float kStrumMaxMs = 80.0f;
+// Switching to a triggered slot never plays it: what was sounding releases
+// this fast, and the slot waits for a trigger or a chord change.
+const float kSlotChangeRelease = 0.03f;
 
 class Synth {
  public:
@@ -120,7 +123,6 @@ class Synth {
   ChoirEngine choir_;
   FmEngine fm_;
   DxEngine dx_;
-  PluckEngine pluck_;
   Envelope envelope_;
   JunoFilter filter_;
 
@@ -147,6 +149,7 @@ class Synth {
   int32_t strum_countdown_[kNumVoices];  // blocks until the strike, -1 = none
   int32_t gate_hold_;                    // blocks left of the minimum gate
   float held_note_[kNumVoices];          // note sent to the struck engine
+  bool slot_change_release_;             // fast release until a trigger
 
   float mono_[kBlockSize];
   bool last_strike_[kNumVoices];

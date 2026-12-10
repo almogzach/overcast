@@ -181,13 +181,11 @@ def main():
   call(uc, sym['bench_init'])
   C = lambda character: character << 8   # CHARACTER in bits 8..15
   HEAVY = 0x10000                         # ensemble chorus, wow, tape, filter
-  ORGAN = 2 << 24                         # slot 2 (now Pluck) as the organ
+  ORGAN = 2 << 24                         # slot 2 (now DX7 brass) as the organ
   WAVE2 = 1 << 27                         # Strings: saw + pulse
   scenarios = [
     ('Ensemble Strings, timbre 1, ensemble max', (0, 0, 255, C(255))),
-    ('Pluck, steel, strummed', (1, 0, 115, C(128))),
-    ('Pluck, string/mallet crossfade + reverse + heavy FX', (1, 1, 230, C(255) | HEAVY)),
-    ('Pluck, strike every block (worst), heavy FX', (1, 1, 115, C(128) | HEAVY | 0x40000)),
+    ('DX7 BRASS 1 (slot 2)', (1, 0, 234, C(128))),
     ('Vox Choir, ah, head voice', (2, 0, 128, C(255))),
     ('DX7 E.PIANO 1 (slot 4)', (3, 0, 2, C(128))),
     ('DX7 BORON A (heaviest voice)', (3, 0, 172, C(128) | (3 << 20))),

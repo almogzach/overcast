@@ -42,7 +42,7 @@ def random_config(rng):
       c['cents'] = sorted(rng.randint(-2400, 4800) for _ in range(4))
   for nv in cfg['note_values']:
     nv['beats'] = rng.choice([rng.uniform(0.01, 16), rng.randint(1, 64) / 8.0, 0.0625])
-  cfg['slot_engine'] = [rng.randrange(6) for _ in range(4)]
+  cfg['slot_engine'] = [rng.randrange(5) for _ in range(4)]
   cfg['slot_bank'] = [rng.randrange(6) for _ in range(4)]
   cfg['slot_wave'] = [rng.randrange(3) for _ in range(4)]
   cfg['slot_strum'] = [rng.choice([rng.random(), 0.0, 1.0]) for _ in range(4)]

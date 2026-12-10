@@ -1,8 +1,8 @@
 // Poly-4 — stereo delay, clean digital to worn tape (MIT License).
 //
 // Storage: 12-bit floating point per sample (sign, 2-bit exponent, 9-bit
-// mantissa), two samples per 3 bytes, so the 110 KB main-RAM block holds
-// 1.15 s of stereo (1.2 s before v1.0). Compared to 12-bit linear it is 6 dB quieter for every
+// mantissa), two samples per 3 bytes, so the 116 KB main-RAM block holds
+// 1.2 s of stereo. Compared to 12-bit linear it is 6 dB quieter for every
 // signal below -6 dBFS (noise floor -78 dBFS), which keeps long tails clean.
 //
 // Time changes crossfade between two read heads (no pitch warble). Stereo
