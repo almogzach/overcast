@@ -145,6 +145,7 @@ void Init() {
       reinterpret_cast<const poly4::ImageFooter*>(image_end));
 
   config = &poly4::GetConfig();
+  poly4::InitDxBanks(reinterpret_cast<const uint8_t*>(kApplicationBase));
   settings.Init(*config);
   poly4::BootStatus boot = poly4::BOOT_OK;
   if (!image_ok) {

@@ -10,5 +10,6 @@ g++ -std=gnu++11 -O2 -g -DTEST -Wall -Werror -Wno-unused-local-typedefs -I. \
   poly4/config.cc poly4/resources.cc \
   poly4/dsp/synth.cc poly4/dsp/tape_delay.cc poly4/dsp/plate_reverb.cc poly4/dsp/processor.cc \
   poly4/controls.cc poly4/ui_logic.cc \
+  poly4/dsp/dx/algorithms.cc poly4/dsp/dx/dx_units.cc poly4/dsp/dx/dx_banks.cc \
   stmlib/dsp/units.cc stmlib/utils/random.cc
 echo "built build/poly4_test/$NAME"

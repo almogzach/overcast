@@ -23,6 +23,7 @@ static float rotary_buffer[kRotaryBufferSize] __attribute__((section(".ccmdata")
 static float chorus_buffer[2 * kChorusBufferSize] __attribute__((section(".ccmdata")));
 
 static Processor processor;
+static Config bench_config;
 static Controls controls;
 static PanelState state;
 static CalibrationData calibration;
@@ -39,7 +40,8 @@ extern "C" void bench_init() {
   for (uint32_t* dst = &_sdata; dst < &_edata; ) *dst++ = *src++;
   for (uint32_t* dst = &_sbss; dst < &_ebss; ) *dst++ = 0;
   __libc_init_array();
-  const Config& config = GetConfig();
+  bench_config = GetConfig();
+  const Config& config = bench_config;
   DefaultCalibration(&calibration);
   DefaultPanelState(config, &state);
   chord_cv.calibrated = false;
@@ -55,10 +57,15 @@ extern "C" void bench_init() {
 
 // engine: slot 0..3; pattern: 1 = reverse delay; timbre: 0..255;
 // extra: bit 0 = freeze, bits 8..15 = character (0..255), bit 16 = heavy FX
-// (ensemble chorus, wow and flutter, tape, DJ filter).
+// (ensemble chorus, wow and flutter, tape, DJ filter), bit 17 = DX7: a new
+// voice every block (patch setup + strike), bits 20..22 = DX7 bank + 1 for
+// slot 4 (0 = factory).
 extern "C" void bench_run(int engine, int pattern, int timbre, int blocks,
                           int extra) {
-  const Config& config = GetConfig();
+  const Config& config = bench_config;
+  int bank = (extra >> 20) & 7;
+  if (bank) bench_config.slot_bank[3] = bank - 1;
+  bool alternate = (extra & 0x20000) != 0;
   bool heavy = (extra & 0x10000) != 0;
   state.slot = engine;
   state.slot_value[engine][PARAM_TIMBRE] = static_cast<float>(timbre) / 255.0f;
@@ -75,6 +82,9 @@ extern "C" void bench_run(int engine, int pattern, int timbre, int blocks,
   state.freeze = (extra & 1) != 0;
   for (int i = 0; i < 4; ++i) state.slot_drone[i] = true;
   for (int b = 0; b < blocks; ++b) {
+    if (alternate) {
+      state.slot_value[engine][PARAM_TIMBRE] = ((b & 1) ? timbre + 8 : timbre) / 255.0f;
+    }
     controls.Process(raw, processor.max_delay());
     processor.Process(controls.params(), config, in, out, kBlockSize);
   }

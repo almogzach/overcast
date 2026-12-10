@@ -42,7 +42,10 @@ def random_config(rng):
       c['cents'] = sorted(rng.randint(-2400, 4800) for _ in range(4))
   for nv in cfg['note_values']:
     nv['beats'] = rng.choice([rng.uniform(0.01, 16), rng.randint(1, 64) / 8.0, 0.0625])
-  cfg['slot_engine'] = [rng.randrange(4) for _ in range(4)]
+  cfg['slot_engine'] = [rng.randrange(5) for _ in range(4)]
+  cfg['slot_bank'] = [rng.randrange(6) for _ in range(4)]
+  cfg['slot_wave'] = [rng.randrange(3) for _ in range(4)]
+  cfg['slot_strum'] = [rng.choice([rng.random(), 0.0, 1.0]) for _ in range(4)]
   pick = lambda: rng.choice([rng.random(), rng.randint(0, 510) / 510.0, 0.0, 1.0])
   cfg['slot_values'] = [{p: pick() for p in gen_config.SLOT_PARAMS} for _ in range(4)]
   cfg['slot_drone'] = [rng.randrange(2) for _ in range(4)]
@@ -81,10 +84,11 @@ def main():
   check(js == py, '200 random setups: JS == Python (%d/%d equal)'
         % (sum(a == b for a, b in zip(js, py)), len(py)))
 
-  print('format 3 -> 4 upgrade')
+  print('format 3 -> 5 upgrade')
   v3 = dict(json.loads(json.dumps(gen_config.CONFIG)), version=3, slot_timbre=[0.1, 0.2, 0.3, 0.4],
             slot_character=[0.5, 0.6, 0.7, 0.8], drone_default=1)
-  for k in ('slot_values', 'slot_drone', 'root_at_noon'):
+  v3['slot_engine'] = [0, 1, 2, 3]
+  for k in ('slot_values', 'slot_drone', 'root_at_noon', 'slot_bank', 'slot_wave', 'slot_strum'):
     del v3[k]
   del v3['param_default']['GLIDE']
   v3['param_default']['ATTACK'] = 0.42
@@ -94,10 +98,21 @@ def main():
     console.log(JSON.stringify({c: c, errors: F.validateConfig(c), hex: Buffer.from(F.packConfig(c)).toString('hex')}));
   ''' % (os.path.abspath(JS), os.path.join(TMP, 'v3.json'))))
   c = up['c']
-  check(not up['errors'] and c['version'] == 4 and c['slot_drone'] == [1, 1, 1, 1] and c['root_at_noon'] == 36
+  check(not up['errors'] and c['version'] == 5 and c['slot_drone'] == [1, 1, 1, 1] and c['root_at_noon'] == 36
+        and c['slot_bank'] == [0] * 4 and c['slot_wave'] == [0] * 4 and c['slot_strum'] == [0] * 4
         and c['slot_values'][2]['TIMBRE'] == 0.3 and c['slot_values'][3]['CHARACTER'] == 0.8
         and all(sv['ATTACK'] == 0.42 for sv in c['slot_values']) and c['param_default']['GLIDE'] == 0,
-        'a v0.8 setup upgrades: shared values to every slot, one mode to all, noon kept at C2, glide off')
+        'a v0.8 setup upgrades: shared values to every slot, one mode to all, noon kept at C2, glide off, v1.0 options at their v0.9 sound')
+  v4 = dict(json.loads(json.dumps(gen_config.CONFIG)), version=4)
+  for k in ('slot_bank', 'slot_wave', 'slot_strum'):
+    del v4[k]
+  json.dump(v4, open(os.path.join(TMP, 'v4.json'), 'w'))
+  up4 = json.loads(node('''
+    const F = require(%r); const c = F.upgradeConfig(require(%r));
+    console.log(JSON.stringify({c: c, errors: F.validateConfig(c)}));
+  ''' % (os.path.abspath(JS), os.path.join(TMP, 'v4.json'))))
+  check(not up4['errors'] and up4['c']['version'] == 5 and up4['c']['slot_strum'] == [0] * 4,
+        'a v0.9 setup (format 4) upgrades to format 5')
   check(up['hex'] == gen_config.pack_config(c).hex(), 'upgraded setup packs the same in JS and Python')
 
   print('image patching (firmware boot checks)')

@@ -448,6 +448,8 @@ void Controls::BuildParams() {
   s.trigger = !drone && (trigger_out_ || note_triggered_);
   s.drone = drone;
   s.glide = EffectiveValue(PARAM_GLIDE);
+  s.bank = DxBank(config_->slot_bank[current_slot]);
+  s.strum = static_cast<float>(config_->slot_strum[current_slot]) * (1.0f / 255.0f);
 
   ChorusParams& c = params_.chorus;
   c.rate = EffectiveValue(PARAM_CHORUS_RATE);

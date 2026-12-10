@@ -171,7 +171,11 @@ PARAM_DEFAULT = {
   'GLIDE': 0.0,               # off (5 ms .. 2 s when turned up)
 }
 
-ENGINE_NAMES = ['Ensemble Strings', 'Tonewheel Organ', 'Vox Choir', 'FM Glass Pad']
+ENGINE_NAMES = ['Ensemble Strings', 'Tonewheel Organ', 'Vox Choir', 'FM Glass Pad', 'DX7']
+DX_BANK_NAMES = ['Bass and synth', 'Keys and percussion', 'Organ, pads and strings',
+                 'User bank 1', 'User bank 2', 'User bank 3']
+STRINGS_WAVES = ['Saw ensemble', 'Pulse (PWM)', 'Saw + pulse']
+STRUM_MAX_MS = 80.0   # slot_strum 255
 
 SLOT_PARAMS = PARAMS[:NUM_SLOT_PARAMS]
 
@@ -211,22 +215,28 @@ SLOTS = [
     TIMBRE=0.5, CHARACTER=0.4, CUTOFF=0.85, CHORD=step(5, 12),               # just add9
     VOICING=step(VOICING['open'], 8), TABLE=step(1, 4), ATTACK=attack(2.5),
     RELEASE=release(6.0), ENV_FILTER=0.0, DRIFT=0.55)),
-  # 4 FM: glass bells that ring out (triggered).
-  dict(engine=3, drone=0, values=dict(
-    TIMBRE=0.875, CHARACTER=0.35, CUTOFF=0.9, CHORD=step(4, 12),             # maj7#11
-    VOICING=step(VOICING['inv3'], 8), TABLE=step(0, 4), ATTACK=0.0,
-    RELEASE=release(1.8), ENV_FILTER=0.0, DRIFT=0.15)),
+  # 4 DX7: the classic electric piano (bank 2, voice 1), maj9 (triggered).
+  dict(engine=4, drone=0, bank=1, values=dict(
+    TIMBRE=step(0, 32), CHARACTER=0.5, CUTOFF=0.95, CHORD=step(1, 12),       # maj9
+    VOICING=step(VOICING['close'], 8), TABLE=step(0, 4), ATTACK=0.0,
+    RELEASE=release(2.5), ENV_FILTER=0.0, DRIFT=0.1)),
 ]
 
 CONFIG = {
-  'version': 4,
+  'version': 5,
   'tables': [{'name': n, 'chords': [{'name': cn, 'cents': c} for cn, c in t]}
              for n, t in TABLES],
   'note_values': [{'name': n, 'beats': b} for n, b in NOTE_VALUES],
   'engine_names': ENGINE_NAMES,
+  'dx_bank_names': DX_BANK_NAMES,
+  'strings_waves': STRINGS_WAVES,
   'slot_engine': [s['engine'] for s in SLOTS],
   'slot_values': [{p: s['values'][p] for p in SLOT_PARAMS} for s in SLOTS],
   'slot_drone': [s['drone'] for s in SLOTS],
+  # v1.0 per-slot engine options: DX7 bank, Strings waveform, strum (0..1).
+  'slot_bank': [s.get('bank', 0) for s in SLOTS],
+  'slot_wave': [s.get('wave', 0) for s in SLOTS],
+  'slot_strum': [s.get('strum', 0.0) for s in SLOTS],
   # POSITION, SIZE, DENSITY, TEXTURE, BLEND for each knob layer.
   'layer_map': {
     'SYNTH':       ['CHORD', 'VOICING', 'CUTOFF', 'TIMBRE', 'CHARACTER'],
@@ -245,9 +255,9 @@ CONFIG = {
   'output_level': 29200 / 32767.0,  # limiter ceiling at -2 dBFS on the codec
   'voct_quantize': 1,
   'param_default': PARAM_DEFAULT,
-  # v0.9 boots once into the factory lineup, even over an older save; the
+  # v1.0 boots once into the factory lineup, even over an older save; the
   # first save on the module records this id (0 = keep the saved state).
-  'defaults_id': 0x0900,
+  'defaults_id': 0x0A00,
 }
 
 
@@ -285,6 +295,9 @@ def initializer(cfg):
     str(cfg['voct_quantize']),
     '{%s}' % ', '.join(str(p) for p in params),
     str(cfg['defaults_id']),
+    '{%s}' % ', '.join(str(b) for b in cfg['slot_bank']),
+    '{%s}' % ', '.join(str(w) for w in cfg['slot_wave']),
+    '{%s}' % ', '.join(str(u8(s)) for s in cfg['slot_strum']),
     '{0}',
     '0xffffffffu',  # crc, written by finalize_bin.py
   ]
@@ -317,7 +330,10 @@ def pack_config(cfg):
   params = [u8(cfg['param_default'][name]) for name in PARAMS] + [0] * (MAX_PARAMS - len(PARAMS))
   out += bytes(params)
   out += struct.pack('<H', cfg.get('defaults_id', 0))
-  out += bytes(98)
+  out += bytes(cfg['slot_bank'])
+  out += bytes(cfg['slot_wave'])
+  out += bytes(u8(s) for s in cfg['slot_strum'])
+  out += bytes(86)
   assert len(out) == 636, len(out)
   out += struct.pack('<I', zlib.crc32(bytes(out)) & 0xffffffff)
   return bytes(out)

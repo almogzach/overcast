@@ -10,6 +10,7 @@
 #include <cmath>
 #include <string>
 #include <algorithm>
+#include <vector>
 
 #include "poly4/dsp/processor.h"
 
@@ -126,12 +127,60 @@ static int Calibrate(const char* path) {
   return 0;
 }
 
+// DX7: one trim for every patch (patches keep their own levels, as on the
+// DX7): the median, over the 96 built-in voices, of the RMS in the first
+// second after the strike (3 roots x 2 chords, key held).
+static int CalibrateDx() {
+  static Synth synth;
+  static const float kRoot[3] = { 36.0f, 48.0f, 60.0f };
+  static const int kChord[2] = { 0, 5 };
+  std::vector<float> levels;
+  for (int bank = 0; bank < kNumDxBuiltInBanks; ++bank) {
+    for (int patch = 0; patch < kDxVoicesPerBank; ++patch) {
+      double sum = 0.0;
+      size_t count = 0;
+      for (int r = 0; r < 3; ++r) {
+        for (int c = 0; c < 2; ++c) {
+          synth.Init(ensemble_buffer, rotary_buffer);
+          synth.set_trim_enabled(false);
+          SynthParams p = DefaultParams();
+          p.engine = ENGINE_DX;
+          p.bank = kDxBuiltInBanks[bank];
+          p.timbre = (patch + 0.5f) / kDxVoicesPerBank;
+          p.root = kRoot[r];
+          p.chord = kChord[c];
+          StereoFrame out[kBlockSize];
+          for (int b = 0; b < 1000; ++b) {
+            synth.Render(p, kDefaultConfig, out, kBlockSize);
+            for (size_t n = 0; n < kBlockSize; ++n) {
+              sum += 0.5 * (out[n].l * out[n].l + out[n].r * out[n].r);
+              ++count;
+            }
+          }
+        }
+      }
+      levels.push_back(10.0f * log10f(static_cast<float>(sum / count) + 1e-20f));
+    }
+  }
+  std::vector<float> sorted = levels;
+  std::sort(sorted.begin(), sorted.end());
+  float median = sorted[sorted.size() / 2];
+  printf("DX7 patches: median %.2f dB, 10%% %.2f, 90%% %.2f, min %.2f, max %.2f\n",
+         median, sorted[sorted.size() / 10], sorted[sorted.size() * 9 / 10],
+         sorted.front(), sorted.back());
+  printf("static const float kDxTrimDb = %.2ff;\n", kReferenceDb - median);
+  return 0;
+}
+
 int main(int argc, char** argv) {
   if (argc > 2 && std::string(argv[1]) == "--calibrate") {
     return Calibrate(argv[2]);
   }
+  if (argc > 1 && std::string(argv[1]) == "--calibrate-dx") {
+    return CalibrateDx();
+  }
   const char* out_dir = argc > 1 ? argv[1] : "poly4/test/out";
-  static const char* kName[ENGINE_LAST] = { "strings", "organ", "choir", "fm" };
+  static const char* kName[ENGINE_LAST] = { "strings", "organ", "choir", "fm", "dx7" };
   static Synth synth;
 
   // Unison config: every chord of table 0 is 4x the root.
@@ -167,7 +216,7 @@ int main(int argc, char** argv) {
       SynthParams p = DefaultParams();
       p.engine = e;
       p.timbre = kLevelTimbre[t];
-      p.character = static_cast<float>(kDefaultConfig.slot_character[e]) / 255.0f;
+      p.character = 0.5f;
       p.drift = 0.4f;
       char path[256];
       snprintf(path, sizeof(path), "%s/level_%s_%d.f32", out_dir, kName[e],

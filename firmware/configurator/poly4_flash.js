@@ -1,12 +1,13 @@
 // Poly-4 — browser/Node flash-file builder (MIT License).
 //
 // Mirrors, byte for byte:
-//   poly4/tools/gen_config.py  pack_config()   -> packConfig()   (setup format 4)
+//   poly4/tools/gen_config.py  pack_config()   -> packConfig()   (setup format 5)
 //   poly4/tools/qpsk_wav_encoder.py (-t stm32f4 -s 48000 -b 12000 -c 6000
 //                                    -p 256)    -> encodeWav()
 // and patches the config block (offset 0x200, 640 bytes) into a finalized
-// firmware image. The image footer CRC skips the config block, so the
-// patched image still passes the firmware's boot check.
+// firmware image. The image footer CRC skips the setup area (config block and
+// user DX7 banks, 0x200 to the end of sector 2), so the patched image still
+// passes the firmware's boot check.
 (function (root) {
   'use strict';
 
@@ -23,13 +24,16 @@
   var PARAM_NONE = 0xff;
   var LAYERS = ['SYNTH', 'SYNTH_SHIFT', 'FX_1', 'FX_2', 'FX_3', 'FX_4'];
   var KNOBS = ['POSITION', 'SIZE', 'DENSITY', 'TEXTURE', 'BLEND'];
-  var NUM_ENGINES = 4;
+  var NUM_ENGINES = 5;
+  var NUM_DX_BANKS = 6;
+  var NUM_STRINGS_WAVES = 3;
   var CONFIG_MAGIC = 0x46433450;
-  var CONFIG_VERSION = 4;
+  var CONFIG_VERSION = 5;
   var CONFIG_SIZE = 640;
   var CONFIG_CRC_AT = 636;
   var CONFIG_OFFSET = 0x200;
   var SECTOR_SIZE = 16384;
+  var SETUP_AREA_END = 0x4000;
   var IMAGE_MAGIC = 0x4d493450;
 
   function paramIndex(name) {
@@ -98,6 +102,14 @@
       }
     }
     if (!cfg.slot_drone || cfg.slot_drone.length !== 4) errors.push('4 slot play modes needed');
+    for (var s2 = 0; s2 < 4; ++s2) {
+      var bank = cfg.slot_bank && cfg.slot_bank[s2];
+      if (!(bank >= 0 && bank < NUM_DX_BANKS) || Math.round(bank) !== bank) errors.push('slot ' + (s2 + 1) + ': unknown DX7 bank');
+      var wave = cfg.slot_wave && cfg.slot_wave[s2];
+      if (!(wave >= 0 && wave < NUM_STRINGS_WAVES) || Math.round(wave) !== wave) errors.push('slot ' + (s2 + 1) + ': unknown Strings waveform');
+      var strum = cfg.slot_strum && cfg.slot_strum[s2];
+      if (!(strum >= 0 && strum <= 1)) errors.push('slot ' + (s2 + 1) + ': strum out of range');
+    }
     if (!(cfg.root_at_noon >= 12 && cfg.root_at_noon <= 60)) errors.push('PITCH at noon: C0 to C4');
     LAYERS.forEach(function (l) {
       var row = cfg.layer_map[l];
@@ -152,7 +164,10 @@
       b[o++] = i < PARAMS.length ? u8(cfg.param_default[PARAMS[i]]) : 0;
     }
     v.setUint16(o, cfg.defaults_id || 0, true); o += 2;
-    o += 98;  // reserved
+    cfg.slot_bank.forEach(function (x) { b[o++] = x; });
+    cfg.slot_wave.forEach(function (x) { b[o++] = x; });
+    cfg.slot_strum.forEach(function (x) { b[o++] = u8(x); });
+    o += 86;  // reserved
     if (o !== CONFIG_CRC_AT) throw new Error('config layout: ' + o);
     v.setUint32(o, crc32(b.subarray(0, CONFIG_CRC_AT)), true);
     return b;
@@ -164,9 +179,10 @@
   // and glide is off. Returns a new object; format 4 setups pass unchanged.
   function upgradeConfig(cfg) {
     if (!cfg || cfg.version === CONFIG_VERSION) return cfg;
+    if (cfg.version === 4) return upgrade4(cfg);
     if (cfg.version !== 3) throw new Error('setup format ' + cfg.version + ' is not supported');
     var c = JSON.parse(JSON.stringify(cfg));
-    c.version = CONFIG_VERSION;
+    c.version = 4;
     c.slot_values = [0, 1, 2, 3].map(function (s) {
       var sv = {};
       for (var k = 0; k < NUM_SLOT_PARAMS; ++k) sv[PARAMS[k]] = cfg.param_default[PARAMS[k]];
@@ -178,6 +194,17 @@
     c.root_at_noon = 36;
     c.param_default.GLIDE = 0;
     delete c.slot_timbre; delete c.slot_character; delete c.drone_default;
+    return upgrade4(c);
+  }
+
+  // Format 4 (v0.9) to 5 (v1.0): the per-slot engine options start at their
+  // v0.9 sound (first DX7 bank, saw strings, no strum).
+  function upgrade4(cfg) {
+    var c = JSON.parse(JSON.stringify(cfg));
+    c.version = CONFIG_VERSION;
+    c.slot_bank = [0, 0, 0, 0];
+    c.slot_wave = [0, 0, 0, 0];
+    c.slot_strum = [0, 0, 0, 0];
     return c;
   }
 
@@ -189,8 +216,9 @@
     var magic = v.getUint32(at, true), length = v.getUint32(at + 4, true);
     var crc = v.getUint32(at + 8, true), inverse = v.getUint32(at + 12, true);
     if (magic !== IMAGE_MAGIC || ((~inverse) >>> 0) !== crc || length !== at) return false;
+    if (length < SETUP_AREA_END) return false;
     var c = crc32(image.subarray(0, CONFIG_OFFSET));
-    c = crc32(image.subarray(CONFIG_OFFSET + CONFIG_SIZE, length), c);
+    c = crc32(image.subarray(SETUP_AREA_END, length), c);
     return c === crc;
   }
 

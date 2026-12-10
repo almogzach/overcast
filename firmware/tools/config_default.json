@@ -1,5 +1,5 @@
 {
- "version": 4,
+ "version": 5,
  "tables": [
   {
    "name": "Lush",
@@ -508,13 +508,27 @@
   "Ensemble Strings",
   "Tonewheel Organ",
   "Vox Choir",
-  "FM Glass Pad"
+  "FM Glass Pad",
+  "DX7"
+ ],
+ "dx_bank_names": [
+  "Bass and synth",
+  "Keys and percussion",
+  "Organ, pads and strings",
+  "User bank 1",
+  "User bank 2",
+  "User bank 3"
+ ],
+ "strings_waves": [
+  "Saw ensemble",
+  "Pulse (PWM)",
+  "Saw + pulse"
  ],
  "slot_engine": [
   0,
   1,
   2,
-  3
+  4
  ],
  "slot_values": [
   {
@@ -554,16 +568,16 @@
    "DRIFT": 0.55
   },
   {
-   "TIMBRE": 0.875,
-   "CHARACTER": 0.35,
-   "CUTOFF": 0.9,
-   "CHORD": 0.375,
-   "VOICING": 0.4375,
+   "TIMBRE": 0.015625,
+   "CHARACTER": 0.5,
+   "CUTOFF": 0.95,
+   "CHORD": 0.125,
+   "VOICING": 0.0625,
    "TABLE": 0.125,
    "ATTACK": 0.0,
-   "RELEASE": 0.6763503751363326,
+   "RELEASE": 0.7383519587043745,
    "ENV_FILTER": 0.0,
-   "DRIFT": 0.15
+   "DRIFT": 0.1
   }
  ],
  "slot_drone": [
@@ -571,6 +585,24 @@
   1,
   1,
   0
+ ],
+ "slot_bank": [
+  0,
+  0,
+  0,
+  1
+ ],
+ "slot_wave": [
+  0,
+  0,
+  0,
+  0
+ ],
+ "slot_strum": [
+  0.0,
+  0.0,
+  0.0,
+  0.0
  ],
  "layer_map": {
   "SYNTH": [
@@ -662,5 +694,5 @@
   "GLOBAL_MIX": 1.0,
   "GLIDE": 0.0
  },
- "defaults_id": 2304
+ "defaults_id": 2560
 }

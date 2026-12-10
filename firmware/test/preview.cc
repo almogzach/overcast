@@ -1,7 +1,8 @@
 // Poly-4 — renders an audio preview through the real firmware code path
-// (Controls + Processor, factory setup): it walks through the four factory slots as they power up (v0.9): strings stabs
-// fired by chord changes, organ swells, a just-intonation choir pad and FM
-// bells, then the organ with 300 ms glide. Factory delay and reverb.
+// (Controls + Processor, factory setup): it walks through the four factory slots as they power up (v1.0): strings stabs
+// fired by chord changes, organ swells, a just-intonation choir pad and the
+// DX7 piano and vibes, then the organ with 300 ms glide. Factory delay and
+// reverb.
 // Output: 32 kHz stereo 16-bit WAV.
 
 #include <cstdio>
@@ -108,10 +109,18 @@ int main(int argc, char** argv) {
   const int kChoirChord[4] = { 5, 0, 6, 4 };  // just add9, fifth drone, just minor 9, harmonic 7th
   const float kChoirRoot[4] = { 0.0f, 0.0f, -3.0f, -7.0f };
   for (int i = 0; i < 4; ++i) { voct(1.0f + kChoirRoot[i] / 12.0f); chord(2, kChoirChord[i]); run(2600); }
-  // 4. Slot 4, FM bells (triggered): each chord change rings a bell. C3.
+  // 4. Slot 4, DX7 (triggered): each chord change strikes the four voices.
+  //    Dm9 - G9sus4 - Cmaj9 - Am9 around C3, on E.PIANO 1, then on VIBE 1
+  //    (TIMBRE picks the voice from the bank).
   state.slot = 3;
-  const int kBellChord[4] = { 4, 1, 4, 3 };  // maj7#11, maj9, maj7#11, 6/9
-  for (int i = 0; i < 8; ++i) { voct(2.0f + kRoot[i % 4] / 12.0f); chord(3, kBellChord[i % 4]); run(1000); }
+  const float kPianoRoot[4] = { 2.0f, -5.0f, 0.0f, -3.0f };
+  const int kPianoChord[4] = { 6, 9, 1, 6 };  // m9, 9sus4, maj9, m9
+  for (int i = 0; i < 8; ++i) {
+    if (i == 4) state.slot_value[3][PARAM_TIMBRE] = 18.5f / 32.0f;  // VIBE 1
+    voct(2.0f + kPianoRoot[i % 4] / 12.0f);
+    chord(3, kPianoChord[i % 4]);
+    run(1000);
+  }
   run(1000);
   // 5. Glide (Master page SIZE) on the organ: 300 ms slides between chords.
   state.slot = 1;

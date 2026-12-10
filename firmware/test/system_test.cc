@@ -186,13 +186,14 @@ static void TestBootAndLevels(Module* m) {
   Step(m, 1200);
   CHECK(m->ui.mode() == UI_MODE_NORMAL, "normal mode after the 1.1 s boot indication");
   CHECK(!m->state.slot_drone[0] && m->state.slot_drone[1] && m->state.slot_drone[2] &&
-        !m->state.slot_drone[3], "factory slots: stab (triggered), organ and choir (drone), bells (triggered)");
+        !m->state.slot_drone[3], "factory slots: stab (triggered), organ and choir (drone), DX7 piano (triggered)");
+  static const int kFactoryEngine[4] = { ENGINE_STRINGS, ENGINE_ORGAN, ENGINE_CHOIR, ENGINE_DX };
   for (int sl = 0; sl < 4; ++sl) {
     bool same = true;
     for (int p = 0; p < kNumSlotParams; ++p) {
       if (fabsf(m->state.slot_value[sl][p] - kDefaultConfig.slot_param[sl][p] / 255.0f) > 1e-6f) same = false;
     }
-    CHECK(same && m->config->slot_engine[sl] == sl, "slot %d starts from its own factory values", sl + 1);
+    CHECK(same && m->config->slot_engine[sl] == kFactoryEngine[sl], "slot %d starts from its own factory values", sl + 1);
   }
   CHECK(ExpMap(m->state.slot_value[0][PARAM_ATTACK], 0.005f, 10.0f) < 0.006f &&
         fabsf(ExpMap(m->state.slot_value[0][PARAM_RELEASE], 0.05f, 10.0f) - 0.25f) < 0.01f &&
@@ -213,7 +214,7 @@ static void TestBootAndLevels(Module* m) {
   }
   CHECK(peak > 0.99f && down_at > 0 && down_at < 150,
         "a chord change plays a stab: up in 5 ms, down to -20 dB at %d ms", down_at);
-  static const char* kName[] = { "strings", "organ", "choir", "fm" };
+  static const char* kName[] = { "strings", "organ", "choir", "dx7" };
   for (int sl = 0; sl < 4; ++sl) m->state.slot_drone[sl] = true;  // measure every engine
   for (int e = 0; e < 4; ++e) {
     m->record = true;
@@ -768,8 +769,7 @@ static void TestImageCheck() {
   const uint32_t kLength = 65536;
   for (uint32_t i = 0; i < kLength; ++i) flash[i] = stmlib::Random::GetWord() & 0xff;
   uint32_t crc = Crc32Update(0, flash, kConfigOffset);
-  crc = Crc32Update(crc, flash + kConfigOffset + sizeof(Config),
-                    kLength - kConfigOffset - sizeof(Config));
+  crc = Crc32Update(crc, flash + kSetupAreaEnd, kLength - kSetupAreaEnd);
   ImageFooter* footer = reinterpret_cast<ImageFooter*>(flash + kLength);
   footer->magic = kImageMagic;
   footer->length = kLength;
@@ -778,6 +778,11 @@ static void TestImageCheck() {
   CHECK(VerifyImage(flash, footer), "intact image verifies");
   flash[kConfigOffset + 10] ^= 0x40;
   CHECK(VerifyImage(flash, footer), "config edits (configurator) do not break the check");
+  flash[kDxUserBankDataOffset + 1234] ^= 0x22;
+  CHECK(VerifyImage(flash, footer), "user DX7 bank edits (setup area) do not break the check");
+  flash[0x100] ^= 0x01;
+  CHECK(!VerifyImage(flash, footer), "the boot stub stays covered");
+  flash[0x100] ^= 0x01;
   flash[40000] ^= 0x01;
   CHECK(!VerifyImage(flash, footer), "a single flipped bit is detected");
   flash[40000] ^= 0x01;
@@ -1116,15 +1121,146 @@ static void TestConfig() {
   Config bad = c;
   bad.chord_table[0][0][1] += 1;  // corrupt without fixing the CRC
   CHECK(Crc32(&bad, offsetof(Config, crc)) != bad.crc, "CRC detects a change");
-  CHECK(sizeof(Config) == 640, "layout size 640 (format 4)");
+  CHECK(sizeof(Config) == 640, "layout size 640 (format 5)");
   CHECK(offsetof(Config, crc) == 636, "crc at offset 636");
-  CHECK(kDefaultConfig.version == 4 && kDefaultConfig.root_at_noon == 24, "format 4, PITCH noon = C1");
+  CHECK(kDefaultConfig.version == 5 && kDefaultConfig.root_at_noon == 24, "format 5, PITCH noon = C1");
+  CHECK(kDefaultConfig.slot_engine[3] == ENGINE_DX && kDefaultConfig.slot_bank[3] == 1 &&
+        kDefaultConfig.slot_wave[0] == STRINGS_WAVE_SAW && kDefaultConfig.slot_strum[3] == 0,
+        "v1.0 slot options: slot 4 DX7 keys bank, saw strings, no strum");
+  Config bad_bank = c;
+  bad_bank.slot_bank[2] = kNumDxBanks;
+  bad_bank.crc = Crc32(&bad_bank, offsetof(Config, crc));
+  CHECK(!ConfigIsValid(bad_bank), "a bank index past the 6 banks is rejected");
+  Config bad_wave = c;
+  bad_wave.slot_wave[1] = STRINGS_WAVE_LAST;
+  bad_wave.crc = Crc32(&bad_wave, offsetof(Config, crc));
+  CHECK(!ConfigIsValid(bad_wave), "an unknown Strings waveform is rejected");
   CHECK(kDefaultConfig.layer_map[LAYER_FX_4][KNOB_SIZE] == PARAM_GLIDE &&
         kDefaultConfig.param_default[PARAM_GLIDE] == 0, "Master page SIZE = glide, off by default");
   Config low = c;
   low.root_at_noon = 11;
   low.crc = Crc32(&low, offsetof(Config, crc));
   CHECK(!ConfigIsValid(low) && ConfigIsValid(c), "noon pitch below C0 is rejected");
+}
+
+// --- v1.0: DX7 engine --------------------------------------------------------
+
+static void SetUserBanks(uint8_t* area, int valid_mask, const uint8_t* const* data) {
+  memset(area, 0, kSetupAreaEnd);
+  DxUserBankHeader* h = reinterpret_cast<DxUserBankHeader*>(area + kDxUserBanksOffset);
+  h->magic = kDxUserBanksMagic;
+  h->version = 1;
+  h->count = kNumUserBanks;
+  for (int u = 0; u < kNumUserBanks; ++u) {
+    uint8_t* bank = area + kDxUserBankDataOffset + u * kUserBankSize;
+    if (data[u]) memcpy(bank, data[u], kUserBankSize);
+    h->entry[u].crc = Crc32(bank, kUserBankSize) ^ ((valid_mask >> u) & 1 ? 0 : 1);
+    snprintf(h->entry[u].name, sizeof(h->entry[u].name), "user %d", u + 1);
+  }
+  h->crc = Crc32(h, offsetof(DxUserBankHeader, crc));
+}
+
+static void TestDx(Module* m) {
+  printf("[v1.0 DX7 engine: factory slot 4, strikes, voices, strum, user banks]\n");
+  Boot(m, false, false);
+  Step(m, 1200);
+  for (int i = 0; i < 3; ++i) Press(m, SWITCH_LOAD, 60);
+  Synth* s = m->processor.mutable_synth();
+  Step(m, 60);
+  CHECK(m->state.slot == 3 && s->engine() == ENGINE_DX, "slot 4 plays the DX7 engine");
+  CHECK(s->dx().patch_index() == 0 &&
+        memcmp(s->dx().patch().name, "E.PIANO 1 ", 10) == 0,
+        "slot 4 starts on voice 1 of the keys bank, E.PIANO 1");
+  // (The choir's drone envelope releases first, over slot 4's 2.5 s.)
+  Step(m, 3500);
+  CHECK(s->envelope() < 0.001f, "triggered DX7 slot is silent before a trigger (envelope %.4f)",
+        s->envelope());
+  m->record = true;
+
+  // A 5 ms trigger strikes the four voices at once and plays the patch.
+  m->audio_l.clear();
+  m->trigger_gate = true;
+  int struck = 0;
+  for (int t = 0; t < 10; ++t) {
+    Step(m, 1);
+    if (t == 4) m->trigger_gate = false;
+    int n = 0;
+    for (int v = 0; v < 4; ++v) n += s->last_strike()[v];
+    if (n == 4) ++struck;
+  }
+  CHECK(struck == 1, "a trigger strikes all four voices in one block");
+  Step(m, 590);
+  float early = Db(Rms(std::vector<float>(m->audio_l.begin(), m->audio_l.begin() + 32 * 150), 0));
+  CHECK(early > -40.0f, "the piano sounds after a 5 ms trigger (first 150 ms: %.1f dB)", early);
+  CHECK(!m->nonfinite, "DX7: finite output");
+
+  // TIMBRE picks the voice from the bank (32 steps, with hysteresis).
+  m->state.slot_value[3][PARAM_TIMBRE] = 5.5f / 32.0f;
+  Step(m, 200);
+  CHECK(s->dx().patch_index() == 5, "TIMBRE 5.5/32 selects voice 6 (got %d)", s->dx().patch_index() + 1);
+  m->state.slot_value[3][PARAM_TIMBRE] = 5.95f / 32.0f;
+  Step(m, 200);
+  CHECK(s->dx().patch_index() == 5, "hysteresis: no flicker at the step edge");
+
+  // Drone: a chord change strikes only the voices whose note changed
+  // (maj9 -> add9 in the Lush table moves one note).
+  m->state.slot_drone[3] = true;
+  m->state.slot_value[3][PARAM_CHORD] = 1.5f / 12.0f;
+  Step(m, 300);
+  m->state.slot_value[3][PARAM_CHORD] = 2.5f / 12.0f;
+  int strikes = 0;
+  for (int t = 0; t < 300; ++t) {
+    Step(m, 1);
+    for (int v = 0; v < 4; ++v) strikes += s->last_strike()[v];
+  }
+  CHECK(strikes == 1, "drone: maj9 -> add9 strikes the one moved voice (%d strikes)", strikes);
+  m->state.slot_drone[3] = false;
+  m->record = false;
+
+  // Strum: the four strings strike low to high, 80 ms apart at full strum.
+  static Config strum_config;
+  strum_config = kDefaultConfig;
+  strum_config.slot_strum[3] = 255;
+  Boot(m, false, false, &strum_config);
+  Step(m, 1200);
+  for (int i = 0; i < 3; ++i) Press(m, SWITCH_LOAD, 60);
+  Step(m, 300);
+  m->trigger_gate = true;
+  int t = 0;
+  int at[4];
+  for (int v = 0; v < 4; ++v) at[v] = -1;
+  for (; t < 400; ++t) {
+    Step(m, 1);
+    if (t == 5) m->trigger_gate = false;
+    for (int v = 0; v < 4; ++v) {
+      if (s->last_strike()[v] && at[v] < 0) at[v] = t;
+    }
+  }
+  int order[4] = { 0, 1, 2, 3 };
+  const float* target = s->voice_target();
+  std::sort(order, order + 4, [&](int a, int b) { return target[a] < target[b]; });
+  bool ok = at[order[0]] >= 0;
+  for (int k = 1; k < 4; ++k) {
+    ok = ok && at[order[k]] - at[order[k - 1]] == 80;
+  }
+  CHECK(ok, "full strum: low to high, 80 ms apart (%d %d %d %d ms)",
+        at[order[0]], at[order[1]], at[order[2]], at[order[3]]);
+
+  // User banks from the setup area; a bad CRC falls back to the built-in bank.
+  static uint8_t area[kSetupAreaEnd];
+  const uint8_t* data[3] = { kDxBuiltInBanks[2], kDxBuiltInBanks[0], NULL };
+  SetUserBanks(area, 0x1, data);
+  InitDxBanks(area);
+  CHECK(DxBank(3) == area + kDxUserBankDataOffset, "a valid user bank is used");
+  CHECK(DxBank(4) == kDxBuiltInBanks[1] && DxBank(5) == kDxBuiltInBanks[2],
+        "a user bank with a bad CRC, or an empty one, falls back to a built-in bank");
+  area[kDxUserBankDataOffset + 77] ^= 1;
+  InitDxBanks(area);
+  CHECK(DxBank(3) == kDxBuiltInBanks[0], "a corrupted user bank is not used");
+  memset(area, 0, sizeof(area));
+  InitDxBanks(area);
+  CHECK(DxBank(1) == kDxBuiltInBanks[1] && DxBank(3) == kDxBuiltInBanks[0],
+        "no user banks: built-in banks everywhere");
 }
 
 int main() {
@@ -1142,6 +1278,7 @@ int main() {
   TestButtonsAndGates(&m);
   TestCalibration(&m);
   TestFreezeAndDelay();
+  TestDx(&m);
   printf("\n%d checks, %d failures\n", checks, failures);
   return failures ? 1 : 0;
 }

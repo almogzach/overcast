@@ -8,6 +8,7 @@
 #include "poly4/config.h"
 #include "poly4/dsp/dsp_util.h"
 #include "poly4/dsp/engines.h"
+#include "poly4/dsp/dx_engine.h"
 #include "poly4/dsp/envelope.h"
 #include "poly4/dsp/juno_filter.h"
 
@@ -31,6 +32,9 @@ struct SynthParams {
   bool trigger;          // TRIG rising edge (or note-change trigger) this block
   bool drone;
   float glide;           // 0 = off, else 5 ms .. 2 s portamento
+  // v1.0, struck engines (DX7, Pluck).
+  const uint8_t* bank;   // DX7: the slot's 32-voice bank (NULL = built-in 1)
+  float strum;           // 0..1: 0 .. kStrumMaxMs between strings, low to high
 };
 
 // Voicing transforms (applied to the 4 ascending chord tones).
@@ -62,6 +66,10 @@ const float kCutoffMin = 250.0f;          // Hz
 const float kCutoffMax = 14400.0f;
 const float kVoiceFollowRange = 0.3f;    // semitones followed directly (CV)
 const float kSilentLevel = 0.02f;        // envelope level counted as silent
+// Struck engines: a short trigger still holds the DX7 key down this long
+// (patch envelopes need a gate; a 5 ms pulse would release them at once).
+const int32_t kStruckMinGateBlocks = 150;  // 150 ms at 1 kHz block rate
+const float kStrumMaxMs = 80.0f;
 
 class Synth {
  public:
@@ -83,6 +91,9 @@ class Synth {
   inline const float* voice_target() const { return target_; }
   inline const float* voice_gain() const { return voice_gain_; }
   inline int engine() const { return engine_; }
+  inline const DxEngine& dx() const { return dx_; }
+  // Test hook: strikes sent to the struck engine in the last block.
+  inline const bool* last_strike() const { return last_strike_; }
 
   // Test hooks.
   void set_deterministic(bool d) { deterministic_ = d; }
@@ -106,6 +117,7 @@ class Synth {
   OrganEngine organ_;
   ChoirEngine choir_;
   FmEngine fm_;
+  DxEngine dx_;
   Envelope envelope_;
   JunoFilter filter_;
 
@@ -124,7 +136,17 @@ class Synth {
   bool deterministic_;
   int solo_voice_;
 
+  // Struck engines.
+  bool struck_;                          // engine_ plays strikes
+  int last_engine_;                      // engine rendered in the last block
+  bool previous_drone_;
+  bool strike_pending_[kNumVoices];      // note changed: strike next block
+  int32_t strum_countdown_[kNumVoices];  // blocks until the strike, -1 = none
+  int32_t gate_hold_;                    // blocks left of the minimum gate
+  float held_note_[kNumVoices];          // note sent to the struck engine
+
   float mono_[kBlockSize];
+  bool last_strike_[kNumVoices];
 
   DISALLOW_COPY_AND_ASSIGN(Synth);
 };

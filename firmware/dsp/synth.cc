@@ -15,7 +15,16 @@ using namespace stmlib;
 // same RMS, so no knob setting is louder than another.
 #include "poly4/dsp/engine_trim.inc"
 
+// DX7: one level for every patch (the patches carry their own levels, like
+// on the DX7): the median of the 96 built-in voices, from
+// poly4/test/engine_test.cc --calibrate-dx. Their spread (10% to 90%) is
+// about 12 dB; the master limiter catches the loudest.
+const float kDxTrimDb = -1.58f;
+
 static inline float EngineTrimDb(int engine, float timbre, float character) {
+  if (engine == ENGINE_DX) {
+    return kDxTrimDb;
+  }
   float x = timbre * 8.0f;
   float y = character * 8.0f;
   CONSTRAIN(x, 0.0f, 8.0f);
@@ -43,8 +52,17 @@ static const uint8_t kPermutations[24][4] = {
 static const float kStaticDetune[kNumVoices] = { -0.03f, 0.02f, -0.015f, 0.035f };
 static const float kPan[kNumVoices] = { -0.85f, -0.28f, 0.28f, 0.85f };
 
+// The DX7 algorithm table (3 KB) lives in CCM on the module.
+#ifdef TEST
+static fm::Algorithms<6> dx_algorithms;
+#else
+static fm::Algorithms<6> dx_algorithms __attribute__((section(".ccmdata")));
+#endif
+
 void Synth::Init(float* ensemble_buffer, float* rotary_buffer) {
   InitSineTable();
+  dx_algorithms.Init();
+  dx_.Init(&dx_algorithms);
   strings_.Init(ensemble_buffer);
   organ_.Init(rotary_buffer);
   choir_.Init(ensemble_buffer);
@@ -58,6 +76,16 @@ void Synth::Init(float* ensemble_buffer, float* rotary_buffer) {
   initialized_chord_ = false;
   deterministic_ = false;
   solo_voice_ = -1;
+  struck_ = false;
+  last_engine_ = -1;
+  previous_drone_ = false;
+  gate_hold_ = 0;
+  for (int v = 0; v < kNumVoices; ++v) {
+    strike_pending_[v] = false;
+    strum_countdown_[v] = -1;
+    last_strike_[v] = false;
+    held_note_[v] = 48.0f;
+  }
   for (int v = 0; v < kNumVoices; ++v) {
     target_[v] = pitch_[v] = 48.0f;
     voice_gain_[v] = 1.0f;
@@ -166,7 +194,9 @@ void Synth::UpdatePitches(const SynthParams& p, const Config& config,
     // 1 - e^(-3 t / T), with e^x = 2^(x / ln 2).
     glide_coefficient = 1.0f - FastExp2(-4.3281f * block_time / glide_seconds);
   }
-  bool snap = p.trigger && envelope_.value() < kSilentLevel &&
+  // Struck engines (v1.0) always snap on a trigger: the strike itself is
+  // the attack, so there is nothing to fade.
+  bool snap = p.trigger && (envelope_.value() < kSilentLevel || struck_) &&
       glide_coefficient == 0.0f;
   for (int v = 0; v < kNumVoices; ++v) {
     float difference = fabsf(target_[v] - pitch_[v]);
@@ -220,6 +250,7 @@ void Synth::RenderEngine(int engine, const VoiceRender& r, StereoFrame* out,
     case ENGINE_ORGAN: organ_.Render(r, out, mono, size); break;
     case ENGINE_CHOIR: choir_.Render(r, out, mono, size); break;
     case ENGINE_FM: fm_.Render(r, out, mono, size); break;
+    case ENGINE_DX: dx_.Render(r, out, mono, size); break;
     default: strings_.Render(r, out, mono, size); break;
   }
 }
@@ -230,6 +261,7 @@ void Synth::Render(const SynthParams& p, const Config& config,
   float release_seconds = ExpMap(p.release, 0.05f, 10.0f);
   float gain_start[kNumVoices];
   for (int v = 0; v < kNumVoices; ++v) gain_start[v] = voice_gain_[v];
+  struck_ = IsStruckEngine(engine_);
   UpdatePitches(p, config, attack_seconds, size);
 
   // Envelope.
@@ -285,12 +317,67 @@ void Synth::Render(const SynthParams& p, const Config& config,
   r.character = p.character;
   r.envelope = envelope_.value();
 
+  // Struck engines: note-ons. A trigger strikes every voice (strummed low
+  // to high if the slot has a strum), so does switching to the engine or to
+  // drone; a voice whose note changed strikes once its pitch has switched.
+  bool strike_all = struck_ && (p.trigger || (p.drone && !previous_drone_) ||
+                                engine_ != last_engine_);
+  previous_drone_ = p.drone;
+  last_engine_ = engine_;
+  if (strike_all) {
+    float strum = p.strum;
+    CONSTRAIN(strum, 0.0f, 1.0f);
+    int32_t step = RoundToInt(strum * kStrumMaxMs * kSampleRate /
+                              (1000.0f * static_cast<float>(kBlockSize)));
+    for (int v = 0; v < kNumVoices; ++v) {
+      int32_t rank = 0;  // how many voices sound lower
+      for (int w = 0; w < kNumVoices; ++w) {
+        if (target_[w] < target_[v] || (target_[w] == target_[v] && w < v)) {
+          ++rank;
+        }
+      }
+      strum_countdown_[v] = rank * step;
+      strike_pending_[v] = false;
+    }
+  }
+  bool any_strike = false;
+  for (int v = 0; v < kNumVoices; ++v) {
+    bool strike = false;
+    if (struck_ && strike_pending_[v]) {
+      strike = true;
+    }
+    strike_pending_[v] = false;
+    if (strum_countdown_[v] >= 0) {
+      if (strum_countdown_[v] == 0) strike = struck_;
+      --strum_countdown_[v];
+    }
+    r.strike[v] = strike;
+    last_strike_[v] = strike;
+    any_strike = any_strike || strike;
+    float note = pitch_[v] + drift_depth * (0.12f * drift_value_[v] + kStaticDetune[v]);
+    // A string still waiting for its strum keeps ringing on its old note.
+    if (strum_countdown_[v] >= 0) {
+      note = held_note_[v];
+    }
+    held_note_[v] = note;
+    r.note[v] = note;
+  }
+  if (any_strike) {
+    gate_hold_ = kStruckMinGateBlocks;
+  }
+  EnvelopeStage stage = envelope_.stage();
+  r.gate = p.drone || stage == ENV_STAGE_ATTACK || stage == ENV_STAGE_SUSTAIN ||
+      gate_hold_ > 0;
+  if (gate_hold_ > 0) --gate_hold_;
+  r.bank = p.bank ? p.bank : kDxBuiltInBanks[0];
+
   RenderEngine(engine_, r, out, mono_, size);
 
   for (int v = 0; v < kNumVoices; ++v) {
     if (switch_pitch[v]) {
       pitch_[v] = target_[v];
       voice_stage_[v] = VOICE_SWELL;
+      strike_pending_[v] = true;  // struck engines: play the new note
     }
   }
 

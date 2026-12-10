@@ -8,7 +8,8 @@ FLAGS="-g -O2 -Wall -Werror -Wno-unused-local-typedefs -Wno-strict-aliasing -fas
 OBJS=""
 for src in poly4/test/arm_bench.cc poly4/config.cc poly4/resources.cc poly4/controls.cc \
            poly4/dsp/synth.cc poly4/dsp/tape_delay.cc poly4/dsp/plate_reverb.cc \
-           poly4/dsp/processor.cc stmlib/dsp/units.cc stmlib/utils/random.cc; do
+           poly4/dsp/processor.cc poly4/dsp/dx/algorithms.cc poly4/dsp/dx/dx_units.cc \
+           poly4/dsp/dx/dx_banks.cc stmlib/dsp/units.cc stmlib/utils/random.cc; do
   obj=$OUT/$(basename ${src%.cc}).o
   arm-none-eabi-g++ $FLAGS -c $src -o $obj
   OBJS="$OBJS $obj"

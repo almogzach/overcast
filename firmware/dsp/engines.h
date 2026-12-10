@@ -30,6 +30,11 @@ struct VoiceRender {
   float timbre;                 // 0..1
   float character;              // 0..1
   float envelope;               // 0..1, block value
+  // Struck engines (v1.0: DX7, Pluck).
+  float note[kNumVoices];       // MIDI pitch (with drift)
+  bool strike[kNumVoices];      // note-on this block
+  bool gate;                    // key held (DX7 envelopes sustain)
+  const uint8_t* bank;          // DX7: the slot's 32-voice bank
 };
 
 // Band-limited sawtooth (PolyBLEP), -1..1.

@@ -94,7 +94,22 @@ enum EngineId {
   ENGINE_ORGAN,
   ENGINE_CHOIR,
   ENGINE_FM,
+  ENGINE_DX,              // v1.0: DX7 patches (struck: own note-ons)
   ENGINE_LAST
+};
+
+// Engines that play their own note-ons (strikes) instead of a held tone.
+inline bool IsStruckEngine(int engine) {
+  return engine == ENGINE_DX;
+}
+
+// Strings waveform (v1.0, setup page): the saw ensemble of v0.9, Juno-style
+// pulse with PWM, or both.
+enum StringsWave {
+  STRINGS_WAVE_SAW,
+  STRINGS_WAVE_PULSE,
+  STRINGS_WAVE_SAW_PULSE,
+  STRINGS_WAVE_LAST
 };
 
 const int kNumChords = 12;

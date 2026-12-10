@@ -20,7 +20,7 @@
 namespace poly4 {
 
 const uint32_t kConfigMagic = 0x46433450;  // "P4CF" little-endian.
-const uint16_t kConfigVersion = 4;
+const uint16_t kConfigVersion = 5;
 
 struct Config {
   uint32_t magic;
@@ -49,7 +49,11 @@ struct Config {
   // a save made with this same id exists. The configurator picks a fresh
   // random id when asked to start from new values.
   uint16_t defaults_id;
-  uint8_t reserved[98];                       // room to grow without a new layout
+  // v5 (v1.0): per-slot engine options, set on the setup page.
+  uint8_t slot_bank[kNumSlots];               // DX7 bank: 0..2 built in, 3..5 user
+  uint8_t slot_wave[kNumSlots];               // Strings: StringsWave
+  uint8_t slot_strum[kNumSlots];              // struck engines: 0..255 -> 0..80 ms
+  uint8_t reserved[86];                       // room to grow without a new layout
   uint32_t crc;
 };
 
@@ -57,6 +61,40 @@ static_assert(sizeof(Config) == 640, "Config layout changed: update the generato
 static_assert(offsetof(Config, slot_param) == 420, "slot_param offset (configurator)");
 static_assert(offsetof(Config, root_at_noon) == 500, "root_at_noon offset (configurator)");
 static_assert(offsetof(Config, defaults_id) == 536, "defaults_id offset (configurator)");
+static_assert(offsetof(Config, slot_bank) == 538, "slot_bank offset (configurator)");
+static_assert(offsetof(Config, slot_strum) == 546, "slot_strum offset (configurator)");
+
+// Sector 2 holds the boot stub (0x000-0x1ff), the config block (0x200) and,
+// from v1.0, up to three user DX7 banks (header at 0x600, banks at 0x800,
+// 0x1800 and 0x2800). Everything from 0x200 to the end of the sector is the
+// "setup area": the configurator rewrites it (quick flash), and the image CRC
+// skips it.
+const uint32_t kSetupAreaEnd = 0x4000;
+const uint32_t kDxUserBanksOffset = 0x600;
+const uint32_t kDxUserBankDataOffset = 0x800;
+const uint32_t kDxUserBanksMagic = 0x58443450;  // "P4DX" little-endian.
+const int kNumUserBanks = 3;
+const int kUserBankSize = 4096;
+
+struct DxUserBankHeader {
+  uint32_t magic;
+  uint16_t version;           // 1
+  uint16_t count;             // kNumUserBanks
+  struct Entry {
+    uint32_t crc;             // CRC32 of the 4096 bank bytes; 0 = empty
+    char name[28];            // shown on the setup page
+  } entry[kNumUserBanks];
+  uint32_t crc;               // CRC32 of everything above
+};
+static_assert(sizeof(DxUserBankHeader) == 108, "user bank header layout (configurator)");
+
+// Checks the user DX7 banks once (CRC32 of 4 KB each: too slow for the audio
+// interrupt). setup_area: the start of sector 2, the application base.
+void InitDxBanks(const uint8_t* setup_area);
+
+// DX7 bank by index: 0..2 built in, 3..5 user. A user bank that is missing or
+// fails its CRC falls back to the built-in bank at index - 3.
+const uint8_t* DxBank(int index);
 
 // Firmware image footer, appended by poly4/tools/finalize_bin.py right after
 // the last byte of the image (4-byte aligned). The CRC32 (zlib) covers the

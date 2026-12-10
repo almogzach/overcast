@@ -89,10 +89,14 @@ def main():
         % (address, version, crc, len(image), image_crc, sp, reset))
 
 
+SETUP_AREA_END = 0x4000  # v1.0: config block + user DX7 banks, end of sector 2
+
+
 def seal_crc(image, config_offset):
-  """CRC32 of the image without the config block."""
+  """CRC32 of the image without the setup area (config block and user DX7
+  banks, 0x200 to the end of sector 2), which the configurator rewrites."""
   crc = zlib.crc32(bytes(image[:config_offset]))
-  crc = zlib.crc32(bytes(image[config_offset + CONFIG_SIZE:]), crc)
+  crc = zlib.crc32(bytes(image[SETUP_AREA_END:]), crc)
   return crc & 0xffffffff
 
 

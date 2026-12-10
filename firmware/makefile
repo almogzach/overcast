@@ -21,6 +21,7 @@ UPLOAD_COMMAND  = upload_jtag_application
 TARGET         = poly4
 PACKAGES       = poly4 \
 		poly4/dsp \
+		poly4/dsp/dx \
 		clouds/drivers \
 		stmlib/dsp \
 		stmlib/utils \

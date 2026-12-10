@@ -1,6 +1,7 @@
 // Poly-4 — user-configurable settings block (MIT License).
 
 #include "poly4/config.h"
+#include "poly4/dsp/dx/dx_banks.h"
 
 #include <cstddef>
 #include <cstring>
@@ -47,9 +48,13 @@ bool VerifyImage(const uint8_t* base, const ImageFooter* footer) {
       reinterpret_cast<const uint8_t*>(footer) != base + length) {
     return false;
   }
+  // The setup area (config block and user banks) is left out: the
+  // configurator rewrites it.
+  if (length < kSetupAreaEnd) {
+    return false;
+  }
   uint32_t crc = Crc32Update(0, base, kConfigOffset);
-  uint32_t after = kConfigOffset + sizeof(Config);
-  crc = Crc32Update(crc, base + after, length - after);
+  crc = Crc32Update(crc, base + kSetupAreaEnd, length - kSetupAreaEnd);
   return crc == footer->crc;
 }
 
@@ -64,6 +69,8 @@ bool ConfigIsValid(const Config& c) {
   // Sanity checks on every index the firmware dereferences.
   for (int i = 0; i < kNumSlots; ++i) {
     if (c.slot_engine[i] >= ENGINE_LAST) return false;
+    if (c.slot_bank[i] >= kNumDxBanks) return false;
+    if (c.slot_wave[i] >= STRINGS_WAVE_LAST) return false;
   }
   for (int l = 0; l < LAYER_LAST; ++l) {
     for (int k = 0; k < kNumLayeredKnobs; ++k) {
@@ -91,6 +98,34 @@ const Config& GetConfig() {
     config = ConfigIsValid(kFlashConfig) ? &kFlashConfig : &kDefaultConfig;
   }
   return *config;
+}
+
+static_assert(kNumUserBanks == kNumDxUserBanks && kUserBankSize == kDxBankSize,
+              "user banks: config.h and dx_banks.h disagree");
+
+static const uint8_t* dx_user_bank[kNumUserBanks] = { NULL, NULL, NULL };
+
+void InitDxBanks(const uint8_t* setup_area) {
+  const DxUserBankHeader* h = reinterpret_cast<const DxUserBankHeader*>(
+      setup_area + kDxUserBanksOffset);
+  bool header_ok = h->magic == kDxUserBanksMagic && h->version == 1 &&
+      h->count == kNumUserBanks &&
+      Crc32(h, offsetof(DxUserBankHeader, crc)) == h->crc;
+  for (int u = 0; u < kNumUserBanks; ++u) {
+    const uint8_t* data = setup_area + kDxUserBankDataOffset + u * kUserBankSize;
+    bool ok = header_ok && h->entry[u].crc != 0 &&
+        Crc32(data, kUserBankSize) == h->entry[u].crc;
+    dx_user_bank[u] = ok ? data : NULL;
+  }
+}
+
+const uint8_t* DxBank(int index) {
+  CONSTRAIN(index, 0, kNumDxBanks - 1);
+  if (index < kNumDxBuiltInBanks) {
+    return kDxBuiltInBanks[index];
+  }
+  int u = index - kNumDxBuiltInBanks;
+  return dx_user_bank[u] ? dx_user_bank[u] : kDxBuiltInBanks[u];
 }
 
 }  // namespace poly4
