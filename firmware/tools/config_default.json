@@ -658,7 +658,7 @@
  "octave_lock_default": 0,
  "root_at_noon": 24,
  "led_brightness": 0.6274509803921569,
- "output_level": 0.891140476699118,
+ "output_level": 0.4470588235294118,
  "voct_quantize": 1,
  "param_default": {
   "TIMBRE": 0.5,

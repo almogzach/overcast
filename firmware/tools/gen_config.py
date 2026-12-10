@@ -254,7 +254,9 @@ CONFIG = {
   'octave_lock_default': 0,
   'root_at_noon': 24,  # C1 (MIDI note) with 0 V on V/OCT
   'led_brightness': 160 / 255.0,
-  'output_level': 29200 / 32767.0,  # limiter ceiling at -2 dBFS on the codec
+  # v1.0: 6 dB under v0.9 (-1 dB): the limiter ceiling lands at -8 dBFS on
+  # the codec, about 5 V peak-to-peak. The setup page sets it per module.
+  'output_level': 114 / 255.0,
   'voct_quantize': 1,
   'param_default': PARAM_DEFAULT,
   # v1.0 boots once into the factory lineup, even over an older save; the

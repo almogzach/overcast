@@ -243,8 +243,12 @@ static void TestBootAndLevels(Module* m) {
            Db(m->peak_out));
     // (Struck engines: the strike's first second, so a little hotter.)
     float top = struck ? -13.0f : -16.0f;
-    CHECK(rms > -26.0f && rms < top, "%s RMS %.1f dBFS outside -26..%.0f", kName[e], rms, top);
-    CHECK(Db(m->peak_out) < -3.0f, "%s peak %.1f dBFS too hot", kName[e], Db(m->peak_out));
+    // Windows relative to v0.9's output level (227/255, -1 dB); v1.0 sits
+    // 6 dB under it.
+    float shift = Db(kDefaultConfig.output_level / 227.0f);
+    CHECK(rms > -26.0f + shift && rms < top + shift, "%s RMS %.1f dBFS outside %.0f..%.0f",
+          kName[e], rms, -26.0f + shift, top + shift);
+    CHECK(Db(m->peak_out) < -3.0f + shift, "%s peak %.1f dBFS too hot", kName[e], Db(m->peak_out));
     CHECK(!m->nonfinite, "%s non-finite output", kName[e]);
     m->record = false;
     Press(m, SWITCH_LOAD, 60);  // next engine slot
