@@ -5,8 +5,8 @@ Alternative firmware for the Mutable Instruments **Clouds** module. It turns Clo
 <p align="center"><img src="docs/img/cover.png" width="420" alt="Overcast for Clouds manual cover: a sketch of the module"></p>
 
 - **Setup page:** [almogzach.github.io/overcast](https://almogzach.github.io/overcast/). Remap knobs and CV, pick engines, edit chord tables and starting values, and build the flash file in your browser.
-- **Manual (PDF, 7 pages):** [docs/manual.pdf](docs/manual.pdf)
-- **Firmware download:** [Releases](https://github.com/almogzach/overcast/releases) (`Overcast v0.9 firmware.wav`)
+- **Firmware (v0.9):** [Overcast-v0.9-firmware.wav](docs/download/Overcast-v0.9-firmware.wav) (89 s audio file; on GitHub, use the download button)
+- **Manual (PDF, 7 pages):** [Overcast-v0.9-manual.pdf](docs/download/Overcast-v0.9-manual.pdf)
 
 ## What it does
 
@@ -25,7 +25,7 @@ Overcast installs with Clouds' own audio bootloader, so you need no programmer.
 
 1. Unpatch everything. Connect a phone or computer output to **IN L**. Use a cable, mute notifications and turn off any EQ.
 2. Hold **FREEZE** while powering on. The FREEZE light blinks slowly while it waits.
-3. Play `Overcast v0.9 firmware.wav` (89 s) at about 75% volume. Aim for 2–3 lights, orange at most, and trim with IN GAIN.
+3. Play `Overcast-v0.9-firmware.wav` (89 s) at about 75% volume. Aim for 2–3 lights, orange at most, and trim with IN GAIN.
 4. Let it play to the end. The module restarts by itself: a green fill, then green flashes, means it worked. Four red blinks mean the signal was too weak or noisy: press FREEZE, adjust the level and play it again.
 
 Flashing never touches the bootloader, your calibration or your saved sounds. To go back to the stock Clouds firmware, play the official Clouds firmware update file the same way.
