@@ -174,7 +174,8 @@ void Controls::Process(const RawInputs& in, float max_delay_samples) {
 }
 
 void Controls::ProcessPitch(const RawInputs& in) {
-  // Knob: semitones over +-2 octaves (49 bins, C2 at noon), or octaves only.
+  // Knob: semitones over +-2 octaves (49 bins, the setup's root at noon,
+  // factory C1), or octaves only. The root never goes under C0.
   if (state_->octave_lock != pitch_mode_octave_) {
     pitch_mode_octave_ = state_->octave_lock;
     pitch_knob_index_ = -1;
