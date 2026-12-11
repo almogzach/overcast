@@ -5,8 +5,8 @@
 ## 1. Where things are
 
 - **Repository:** `github.com/almogzach/overcast`.
-  - `main` is the v0.9 release. Its `docs/` folder is the GitHub Pages site: the setup page at `https://almogzach.github.io/overcast/` and the download page at `/download/` (WAV, manual PDF and the offline setup page).
-  - `v1.0` is the current work.
+  - `main` is the v1.0 release (v0.9 is commit 92bdf07). Its `docs/` folder is the GitHub Pages site: the setup page at `https://almogzach.github.io/overcast/` and the download page at `/download/` (WAV, manual PDF and the offline setup page, v1.0 plus v0.9 as the previous version).
+  - The `v1.0` branch is merged; start the next version on a new branch.
 - **Layout:**
   - `firmware/` holds the sources (code name poly4).
   - `eurorack/` is a submodule: `pichenettes/eurorack` @ f4cfa76.
@@ -174,7 +174,7 @@ Run everything from `eurorack/` with the `poly4` link in place.
 |---|---|
 | System test | 237 checks, 0 failures |
 | v0.9 engines (72 settings) | sample-identical to v0.9 |
-| Chain test, flash JS test (9/0), boot stub (13/0), quick flash (6/0) | all pass |
+| Chain test, flash JS test (11/0, with user banks), boot stub (13/0), quick flash (6/0), setup page test (28/0) | all pass |
 | Both WAVs | decode byte-exact at gains 1.0, 0.3, 0.1 |
 | CPU, worst case | 79.4% (DX7 strike every block plus heavy FX; an unrealistic extreme) |
 | Memory | Image 137 KB. RAM about 5.9 KB left for the stack. |
