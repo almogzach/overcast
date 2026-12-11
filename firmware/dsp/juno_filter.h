@@ -4,11 +4,11 @@
 // global resonance loop, solved with zero-delay feedback (topology-preserving
 // transform, Zavalishin). Light fixed resonance gives the soft Juno "glow"
 // at the cutoff without ever ringing; the passband gain is compensated so
-// the bass stays full. A gentle saturator at the cascade input only rounds
-// off extreme peaks: at v1.0's drive every engine stays above 50 dB
-// signal-to-distortion at full level (v0.9's 0.35 measured 35 to 40 dB on
-// the choir and strings, and 31 dB on bright DX7 brass; see
-// poly4/test/headroom_test.cc). Coefficients are interpolated per
+// the bass stays full. A gentle saturator at the cascade input rounds off
+// peaks; it is part of the v0.9 engines' character (beta 6 lowered it to
+// 0.12 for every engine and the Strings and Choir turned muddy: keep 0.35,
+// and give quieter or cleaner signals their own headroom before the filter
+// instead, as the DX7 does). Coefficients are interpolated per
 // sample, so cutoff sweeps have no stepping.
 
 #ifndef POLY4_DSP_JUNO_FILTER_H_
@@ -21,7 +21,7 @@
 namespace poly4 {
 
 const float kJunoResonance = 1.2f;   // loop gain (self-oscillation at 4)
-const float kJunoDrive = 0.12f;      // saturator scale (lower = cleaner)
+const float kJunoDrive = 0.35f;      // saturator scale (lower = cleaner)
 const float kJunoMaxCutoff = 0.45f;  // x sample rate
 
 class JunoFilter {

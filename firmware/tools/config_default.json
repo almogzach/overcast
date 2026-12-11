@@ -515,7 +515,8 @@
   "Bass and synth",
   "Keys and percussion",
   "Organ, pads and strings",
-  "Flutes, pipes, strings and harps",
+  "Orchestra: cellos, strings, horns, brass",
+  "Keys and electric pianos",
   "User bank 1",
   "User bank 2",
   "User bank 3"
@@ -527,8 +528,8 @@
  ],
  "slot_engine": [
   0,
-  4,
   2,
+  4,
   4
  ],
  "slot_values": [
@@ -545,31 +546,31 @@
    "DRIFT": 0.15
   },
   {
-   "TIMBRE": 0.921875,
-   "CHARACTER": 0.5,
-   "CUTOFF": 0.9,
-   "CHORD": 0.2916666666666667,
-   "VOICING": 0.6875,
-   "TABLE": 0.125,
-   "ATTACK": 0.0,
-   "RELEASE": 0.523296082591251,
-   "ENV_FILTER": 0.0,
-   "DRIFT": 0.1
-  },
-  {
    "TIMBRE": 0.5,
    "CHARACTER": 0.4,
    "CUTOFF": 0.85,
    "CHORD": 0.4583333333333333,
    "VOICING": 0.6875,
    "TABLE": 0.375,
-   "ATTACK": 0.8176145045277415,
-   "RELEASE": 0.9035871978920726,
+   "ATTACK": 0.5386655839902418,
+   "RELEASE": 0.6419391565964472,
    "ENV_FILTER": 0.0,
    "DRIFT": 0.55
   },
   {
-   "TIMBRE": 0.078125,
+   "TIMBRE": 0.359375,
+   "CHARACTER": 0.5,
+   "CUTOFF": 0.9,
+   "CHORD": 0.2916666666666667,
+   "VOICING": 0.6875,
+   "TABLE": 0.125,
+   "ATTACK": 0.3941284984907528,
+   "RELEASE": 0.6419391565964472,
+   "ENV_FILTER": 0.0,
+   "DRIFT": 0.1
+  },
+  {
+   "TIMBRE": 0.015625,
    "CHARACTER": 0.5,
    "CUTOFF": 0.95,
    "CHORD": 0.125,
@@ -589,9 +590,9 @@
  ],
  "slot_bank": [
   0,
-  2,
   0,
-  3
+  3,
+  4
  ],
  "slot_wave": [
   0,
@@ -695,5 +696,5 @@
   "GLOBAL_MIX": 1.0,
   "GLIDE": 0.0
  },
- "defaults_id": 2563
+ "defaults_id": 2564
 }

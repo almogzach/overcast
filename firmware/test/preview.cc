@@ -1,8 +1,9 @@
 // Poly-4 — renders an audio preview through the real firmware code path
-// (Controls + Processor, factory setup): it walks through the four factory slots as they power up (v1.0): strings stabs
-// fired by chord changes, DX7 brass stabs, a just-intonation choir pad
-// swelling in on each chord, DX7 flute, strings and harp, then the choir with
-// 300 ms glide. Factory delay and reverb.
+// (Controls + Processor, factory setup): it walks through the four factory
+// slots as they power up (v1.0 beta 7): strings stabs fired by chord changes,
+// the just-intonation choir pad, DX7 orchestra (strings, cello, horn), DX7
+// keys (E.PIANO 1, VIC RHODES), then the choir with 300 ms glide. Factory
+// delay and reverb.
 // Output: 32 kHz stereo 16-bit WAV.
 
 #include <cstdio>
@@ -86,20 +87,22 @@ int main(int argc, char** argv) {
     state.slot_value[slot][PARAM_CHORD] = (static_cast<float>(index) + 0.5f) / 12.0f;
   };
 
-  // Audition of a DX7 bank (preview <out.wav> --bank N): slot 4 on bank N,
-  // each of its 32 voices in turn, as on the module: TRIG held 1.6 s on a
-  // Cmaj9 around C3, then 0.8 s for the release.
+  // Audition of a DX7 bank (preview <out.wav> --bank N [slot [volts]]): the
+  // slot (default 4) on bank N with its factory settings, each of the 32
+  // voices in turn, as on the module: TRIG held 1.6 s on the slot's chord
+  // (V/OCT default 2 V: around C3), then 0.7 s for the release.
   if (argc > 3 && std::string(argv[2]) == "--bank") {
-    state.slot = 3;
+    const int slot = argc > 4 ? atoi(argv[4]) - 1 : 3;
+    state.slot = slot;
     run(300);
-    voct(2.0f);
-    chord(3, 1);  // maj9
+    voct(argc > 5 ? static_cast<float>(atof(argv[5])) : 2.0f);
     static Config audition;
     audition = config;
-    audition.slot_bank[3] = static_cast<uint8_t>(atoi(argv[3]));
+    audition.slot_engine[slot] = ENGINE_DX;
+    audition.slot_bank[slot] = static_cast<uint8_t>(atoi(argv[3]));
     controls.Init(&audition, &calibration, &chord_cv, &state);
     for (int v = 0; v < kDxVoicesPerBank; ++v) {
-      state.slot_value[3][PARAM_TIMBRE] = (v + 0.5f) / kDxVoicesPerBank;
+      state.slot_value[slot][PARAM_TIMBRE] = (v + 0.5f) / kDxVoicesPerBank;
       run(100);
       raw.trigger_gate = true;
       for (int t = 0; t < 1600; ++t) {
@@ -141,46 +144,54 @@ int main(int argc, char** argv) {
     }
   }
   run(1500);
-  // 2. Slot 2, DX7 BRASS 1 (triggered): I - vi - IV - V brass stabs, two per
-  //    chord, each fired by a chord change. C3.
+  // 2. Slot 2, Choir (triggered, 0.3 s attack, 1.5 s release): the
+  //    just-intonation choir as a playable pad, one chord per change. C2.
+  //    (Switching slots plays nothing, so the first chord change comes just
+  //    after.)
   state.slot = 1;
   const float kRoot[4] = { 0.0f, -3.0f, -7.0f, -5.0f };
-  const int kBrassChord[4] = { 3, 5, 0, 9 };  // 6/9, m7, maj7, 9sus4
-  for (int i = 0; i < 8; ++i) {
-    voct(2.0f + kRoot[i / 2 % 4] / 12.0f);
-    chord(1, i % 2 ? kBrassChord[i / 2 % 4] : 10);  // sus2 between
-    run(600);
-  }
-  run(1200);
-  // 3. Slot 3, Choir (triggered): slow pad in just intonation, each chord
-  //    change swelling in over 2.5 s. C2. (Switching slots plays nothing,
-  //    so the first chord change comes just after.)
-  state.slot = 2;
   const int kChoirChord[4] = { 5, 0, 6, 4 };  // just add9, fifth drone, just minor 9, harmonic 7th
   const float kChoirRoot[4] = { 0.0f, 0.0f, -3.0f, -7.0f };
   voct(1.0f);
-  chord(2, 3);
+  chord(1, 3);
   run(100);
-  for (int i = 0; i < 4; ++i) { voct(1.0f + kChoirRoot[i] / 12.0f); chord(2, kChoirChord[i]); run(2600); }
-  // 4. Slot 4, DX7 bank 4 (triggered): each chord change strikes the four
-  //    voices. Dm9 - G9sus4 - Cmaj9 - Am9 around C3, on SOFT FLUTE, then
-  //    SOFT STRGS, then HARP 3 (TIMBRE picks the voice from the bank).
+  for (int i = 0; i < 8; ++i) {
+    voct(1.0f + kChoirRoot[i % 4] / 12.0f);
+    chord(1, kChoirChord[i % 4]);
+    run(1000);
+  }
+  run(1500);
+  // 3. Slot 3, DX7 orchestra (triggered): I - vi - IV - V around C3, each
+  //    chord change strikes the four voices: STRINGS 2, then CELLO 1, then
+  //    HORN 1 (TIMBRE picks the voice from the bank).
+  state.slot = 2;
+  const int kOrchChord[4] = { 3, 5, 0, 9 };  // 6/9, m7, maj7, 9sus4
+  const float kOrchVoice[3] = { 11.5f, 0.5f, 16.5f };  // STRINGS 2, CELLO 1, HORN 1
+  for (int i = 0; i < 12; ++i) {
+    state.slot_value[2][PARAM_TIMBRE] = kOrchVoice[i / 4] / 32.0f;
+    voct(2.0f + kRoot[i % 4] / 12.0f);
+    chord(2, kOrchChord[i % 4]);
+    run(1200);
+  }
+  run(1000);
+  // 4. Slot 4, DX7 keys (triggered): Dm9 - G9sus4 - Cmaj9 - Am9 around C3 on
+  //    E.PIANO 1, then VIC RHODES.
   state.slot = 3;
   const float kDxRoot[4] = { 2.0f, -5.0f, 0.0f, -3.0f };
   const int kDxChord[4] = { 6, 9, 1, 6 };  // m9, 9sus4, maj9, m9
-  const float kDxVoice[3] = { 2.5f, 19.5f, 30.5f };  // SOFT FLUTE, SOFT STRGS, HARP 3
-  for (int i = 0; i < 12; ++i) {
-    state.slot_value[3][PARAM_TIMBRE] = kDxVoice[i / 4] / 32.0f;
+  const float kKeysVoice[2] = { 0.5f, 22.5f };  // E.PIANO 1, VIC RHODES
+  for (int i = 0; i < 8; ++i) {
+    state.slot_value[3][PARAM_TIMBRE] = kKeysVoice[i / 4] / 32.0f;
     voct(2.0f + kDxRoot[i % 4] / 12.0f);
     chord(3, kDxChord[i % 4]);
     run(1200);
   }
   run(1000);
   // 5. Glide (Master page SIZE) on the choir: 300 ms slides between chords.
-  state.slot = 2;
+  state.slot = 1;
   state.value[PARAM_GLIDE] = logf(0.3f / 0.005f) / logf(400.0f);
   const int kGlideChord[4] = { 5, 2, 6, 4 };
-  for (int i = 0; i < 4; ++i) { voct(1.0f + kRoot[i] / 12.0f); chord(2, kGlideChord[i]); run(1500); }
+  for (int i = 0; i < 4; ++i) { voct(1.0f + kRoot[i] / 12.0f); chord(1, kGlideChord[i]); run(1500); }
   state.value[PARAM_GLIDE] = 0.0f;
   // Tail: let the delay and reverb ring out.
   state.slot = 0;

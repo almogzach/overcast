@@ -173,7 +173,7 @@ PARAM_DEFAULT = {
 
 ENGINE_NAMES = ['Ensemble Strings', 'Tonewheel Organ', 'Vox Choir', 'FM Glass Pad', 'DX7']
 DX_BANK_NAMES = ['Bass and synth', 'Keys and percussion', 'Organ, pads and strings',
-                 'Flutes, pipes, strings and harps',
+                 'Orchestra: cellos, strings, horns, brass', 'Keys and electric pianos',
                  'User bank 1', 'User bank 2', 'User bank 3']
 STRINGS_WAVES = ['Saw ensemble', 'Pulse (PWM)', 'Saw + pulse']
 STRUM_MAX_MS = 80.0   # slot_strum 255
@@ -206,22 +206,22 @@ SLOTS = [
     TIMBRE=0.35, CHARACTER=0.2, CUTOFF=cutoff(1200), CHORD=step(6, 12),      # m9
     VOICING=step(VOICING['inv2'], 8), TABLE=step(0, 4), ATTACK=0.0,
     RELEASE=release(0.25), ENV_FILTER=0.6, DRIFT=0.15)),
-  # 2 DX7 brass: BRASS 1 from bank 3 (organs, pads, strings, brass), 6/9
-  # stabs (triggered).
-  dict(engine=4, drone=0, bank=2, values=dict(
-    TIMBRE=step(29, 32), CHARACTER=0.5, CUTOFF=0.9, CHORD=step(3, 12),       # 6/9
-    VOICING=step(VOICING['open'], 8), TABLE=step(0, 4), ATTACK=0.0,
-    RELEASE=release(0.8), ENV_FILTER=0.0, DRIFT=0.1)),
-  # 3 Choir: slow ambient pad in just intonation (triggered: each chord
-  # change swells in over 2.5 s).
+  # 2 Choir: the v0.9 just-intonation choir, as a playable pad: triggered,
+  # 0.3 s attack, 1.5 s release (no drone).
   dict(engine=2, drone=0, values=dict(
     TIMBRE=0.5, CHARACTER=0.4, CUTOFF=0.85, CHORD=step(5, 12),               # just add9
-    VOICING=step(VOICING['open'], 8), TABLE=step(1, 4), ATTACK=attack(2.5),
-    RELEASE=release(6.0), ENV_FILTER=0.0, DRIFT=0.55)),
-  # 4 DX7: SOFT FLUTE from bank 4 (flutes, pipes, strings and harps), maj9
-  # (triggered). TIMBRE sweeps flutes, pipes, strings, cellos, then harps.
+    VOICING=step(VOICING['open'], 8), TABLE=step(1, 4), ATTACK=attack(0.3),
+    RELEASE=release(1.5), ENV_FILTER=0.0, DRIFT=0.55)),
+  # 3 DX7 orchestra (bank 4: cellos, strings, horns, brass), STRINGS 2, 6/9
+  # open (triggered). TIMBRE sweeps cellos and basses, strings, horns, brass.
   dict(engine=4, drone=0, bank=3, values=dict(
-    TIMBRE=step(2, 32), CHARACTER=0.5, CUTOFF=0.95, CHORD=step(1, 12),       # maj9
+    TIMBRE=step(11, 32), CHARACTER=0.5, CUTOFF=0.9, CHORD=step(3, 12),       # 6/9
+    VOICING=step(VOICING['open'], 8), TABLE=step(0, 4), ATTACK=attack(0.1),
+    RELEASE=release(1.5), ENV_FILTER=0.0, DRIFT=0.1)),
+  # 4 DX7 keys (bank 5: Plaits' keys, then electric pianos), E.PIANO 1, maj9
+  # (triggered), as in betas 1 to 5.
+  dict(engine=4, drone=0, bank=4, values=dict(
+    TIMBRE=step(0, 32), CHARACTER=0.5, CUTOFF=0.95, CHORD=step(1, 12),       # maj9
     VOICING=step(VOICING['close'], 8), TABLE=step(0, 4), ATTACK=0.0,
     RELEASE=release(2.5), ENV_FILTER=0.0, DRIFT=0.1)),
 ]
@@ -263,7 +263,7 @@ CONFIG = {
   'param_default': PARAM_DEFAULT,
   # v1.0 boots once into the factory lineup, even over an older save; the
   # first save on the module records this id (0 = keep the saved state).
-  'defaults_id': 0x0A03,
+  'defaults_id': 0x0A04,
 }
 
 

@@ -5,7 +5,8 @@ poly4/dsp/dx/banks/ (32-voice bulk dumps, .syx), in this order:
   1  plaits_1_bass_synth.syx            Plaits bank 1 (bass, synth)
   2  plaits_2_keys_percussion.syx       Plaits bank 2 (keys, percussion)
   3  plaits_3_organ_pads_strings.syx    Plaits bank 3 (organ, pads, strings, brass)
-  4  overcast_4_flutes_strings_harps.syx  Overcast (flutes, pipes, strings, harps)
+  4  overcast_4_orchestra.syx           Overcast (cellos, strings, horns, brass)
+  5  overcast_5_keys.syx                Overcast (Plaits bank 2's keys + electric pianos)
 
 Usage (from the firmware directory): python3 tools/gen_dx_banks.py
 """
@@ -19,8 +20,8 @@ BANKS = [
     ('plaits_1_bass_synth.syx', 'Plaits 1: bass and synth'),
     ('plaits_2_keys_percussion.syx', 'Plaits 2: keys and percussion'),
     ('plaits_3_organ_pads_strings.syx', 'Plaits 3: organ, pads, strings and brass'),
-    ('overcast_4_flutes_strings_harps.syx',
-     'Overcast 4: flutes, pipes, strings and harps'),
+    ('overcast_4_orchestra.syx', 'Overcast 4: cellos, strings, horns and brass'),
+    ('overcast_5_keys.syx', 'Overcast 5: keys (Plaits bank 2 voices 1-16) and electric pianos'),
 ]
 
 
@@ -44,9 +45,9 @@ def main():
     out.append('// Do not edit.')
     out.append('//')
     out.append('// Banks 1 to 3 are the 6-operator banks of Mutable Instruments Plaits (MIT')
-    out.append('// License, Copyright 2021 Emilie Gillet). Bank 4 is a selection of Yamaha')
-    out.append('// factory voices (DX7 ROM and VRC cartridges, DX7II and DX7S) and two')
-    out.append('// widely shared harps; see poly4/dsp/dx/banks/README.md.')
+    out.append('// License, Copyright 2021 Emilie Gillet). Banks 4 and 5 are selections of')
+    out.append('// Yamaha factory voices (DX7, DX5, DX7II, DX7S; bank 5 starts with Plaits')
+    out.append('// bank 2 voices 1-16); see poly4/dsp/dx/banks/README.md.')
     out.append('')
     out.append('#include "poly4/dsp/dx/dx_banks.h"')
     out.append('')

@@ -10,7 +10,7 @@ namespace poly4 {
 const int kDxVoicesPerBank = 32;
 const int kDxVoiceSize = 128;                               // packed SysEx voice
 const int kDxBankSize = kDxVoicesPerBank * kDxVoiceSize;    // 4096 bytes
-const int kNumDxBuiltInBanks = 4;
+const int kNumDxBuiltInBanks = 5;
 const int kNumDxUserBanks = 3;                              // in the setup block
 const int kNumDxBanks = kNumDxBuiltInBanks + kNumDxUserBanks;
 

@@ -15,14 +15,13 @@ using namespace stmlib;
 // same RMS, so no knob setting is louder than another.
 #include "poly4/dsp/engine_trim.inc"
 
-// DX7: one level for every patch (the patches carry their own levels, like
-// on the DX7): the median of the 96 built-in voices, from
-// poly4/test/engine_test.cc --calibrate-dx (13.59 dB). Their spread (10% to
-// 90%) is about 14 dB. Struck FM chords peak 10 dB over their RMS, so 9 dB
-// of it is applied after the Juno filter, whose input saturator would
-// otherwise round off the piano's attacks.
-const float kDxTrimDb = 13.59f - 9.0f;
-const float kDxPostFilterGain = 2.8184f;  // +9 dB
+// DX7: 13.59 dB of make-up gain in all (each built-in voice also has its own
+// level, kDxVoiceTrim). Struck FM chords peak 10 dB over their RMS, so 18 dB
+// of it is applied after the Juno filter: its input saturator (drive 0.35,
+// the v0.9 engines' character) then only sees the DX7 9 dB below where the
+// other engines drive it, and the DX7 stays clean (headroom_test).
+const float kDxTrimDb = 13.59f - 18.0f;
+const float kDxPostFilterGain = 7.9433f;  // +18 dB
 
 static inline float EngineTrimDb(int engine, float timbre, float character) {
   if (engine == ENGINE_DX) {
@@ -201,8 +200,13 @@ void Synth::UpdatePitches(const SynthParams& p, const Config& config,
   }
   // Struck engines (v1.0) always snap on a trigger: the strike itself is
   // the attack, so there is nothing to fade.
-  bool snap = p.trigger && (envelope_.value() < kSilentLevel || struck_) &&
-      glide_coefficient == 0.0f;
+  // A struck engine also snaps when a drone starts (FREEZE held, or switching
+  // to a drone slot): it strikes the new chord once, not the old one and then
+  // each changed note again.
+  bool drone_start = struck_ && p.drone &&
+      (!previous_drone_ || engine_ != last_engine_ || p.slot_changed);
+  bool snap = (p.trigger || drone_start) &&
+      (envelope_.value() < kSilentLevel || struck_) && glide_coefficient == 0.0f;
   for (int v = 0; v < kNumVoices; ++v) {
     float difference = fabsf(target_[v] - pitch_[v]);
     if (glide_coefficient > 0.0f && voice_stage_[v] == VOICE_STEADY) {
@@ -400,7 +404,10 @@ void Synth::Render(const SynthParams& p, const Config& config,
     if (switch_pitch[v]) {
       pitch_[v] = target_[v];
       voice_stage_[v] = VOICE_SWELL;
-      strike_pending_[v] = true;  // struck engines: play the new note
+      // Struck engines play the new note, if the slot is sounding (a silent
+      // triggered slot waits for its trigger: switching to it strikes
+      // nothing).
+      strike_pending_[v] = p.drone || envelope_.value() > kSilentLevel;
     }
   }
 

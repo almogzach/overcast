@@ -100,7 +100,9 @@ class StringsEngine {
         saw_[v][o].Init(stmlib::Random::GetFloat());
       }
       sine_phase_[v] = stmlib::Random::GetWord();
-      pulse_[v].Init(stmlib::Random::GetFloat());
+      // Fixed phases: drawing them from Random would shift every later
+      // random value (drift, other engines) away from v0.9's.
+      pulse_[v].Init(0.13f + 0.21f * static_cast<float>(v));
       pwm_phase_[v] = 0.25f * static_cast<float>(v);
     }
     ensemble_.Init(ensemble_buffer);
@@ -482,7 +484,6 @@ class FmEngine {
       lfo_phase_[v] = stmlib::Random::GetFloat();
     }
     ensemble_.Init(ensemble_buffer);
-    dc_blocker_.Init();
   }
 
   void Render(const VoiceRender& r, StereoFrame* out, float* mono, size_t size) {
@@ -550,9 +551,6 @@ class FmEngine {
       mono[n] = m * 0.5f;
     }
     ensemble_.Process(mono, out, 0.3f, size);
-    // 1:1 FM (low TIMBRE) has a component at 0 Hz: up to a tenth of the
-    // RMS as DC (v1.0).
-    dc_blocker_.Process(out, size);
   }
 
  private:
@@ -561,7 +559,6 @@ class FmEngine {
   float previous_modulator_[kNumVoices][2];
   float lfo_phase_[kNumVoices];
   Ensemble ensemble_;
-  DcBlocker dc_blocker_;
 };
 
 }  // namespace poly4
