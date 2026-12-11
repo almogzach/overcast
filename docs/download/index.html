@@ -33,6 +33,8 @@ h1{margin:0;font-family:"Barlow Semi Condensed",sans-serif;font-weight:700;font-
 h3{margin:0 0 14px;font-family:"Barlow Semi Condensed",sans-serif;font-weight:700;font-size:26px}
 ol{margin:0;padding-left:22px;display:grid;gap:8px;max-width:760px}
 .note{margin:16px 0 0;color:var(--mute);max-width:760px}
+.whatsnew{margin-top:36px}.whatsnew ul{margin:0;padding-left:22px;display:grid;gap:8px;max-width:760px}
+.prev{margin:24px 0 0;font-size:15px;color:var(--mute)}
 footer{border-top:1px solid var(--line)}
 footer p{margin:0 0 6px;font-size:15px;color:var(--mute)}
 @media (max-width:820px){.grid{grid-template-columns:1fr}.top .wrap{grid-template-columns:1fr}.cover{display:none}}
@@ -44,7 +46,7 @@ footer p{margin:0 0 6px;font-size:15px;color:var(--mute)}
   <div>
    <h1>Overcast for Clouds</h1>
    <p>A four-voice chord synth with chorus, delay and plate reverb: alternative firmware for the Mutable Instruments Clouds module.</p>
-   <span class="tag">Latest version <b>v0.9</b></span>
+   <span class="tag">Latest version <b>v1.0</b></span>
   </div>
   <img class="cover" src="../img/cover.png" alt="Cover of the Overcast manual: a sketch of the Clouds module">
  </div>
@@ -56,28 +58,37 @@ footer p{margin:0 0 6px;font-size:15px;color:var(--mute)}
    <section class="card" aria-labelledby="fw">
     <h2 id="fw">Firmware</h2>
     <p>The audio file you play into Clouds to install Overcast.</p>
-    <span class="meta">Overcast-v0.9-firmware.wav · 89 s · 8.5 MB</span>
-    <div class="btns"><a class="btn main" href="Overcast-v0.9-firmware.wav" download="Overcast-v0.9-firmware.wav">Download WAV</a></div>
+    <span class="meta">Overcast-v1.0-firmware.wav · 2 min 8 s · 12.3 MB</span>
+    <div class="btns"><a class="btn main" href="Overcast-v1.0-firmware.wav" download="Overcast-v1.0-firmware.wav">Download WAV</a></div>
    </section>
    <section class="card" aria-labelledby="man">
     <h2 id="man">User manual</h2>
     <p>Panel, engine screens, effects, buttons and lights, flashing and setup.</p>
     <span class="meta">PDF · 7 pages · 450 KB</span>
     <div class="btns">
-     <a class="btn main" href="Overcast-v0.9-manual.pdf" download="Overcast-v0.9-manual.pdf">Download PDF</a>
-     <a class="btn" href="Overcast-v0.9-manual.pdf" target="_blank" rel="noopener">Open</a>
+     <a class="btn main" href="Overcast-v1.0-manual.pdf" download="Overcast-v1.0-manual.pdf">Download PDF</a>
+     <a class="btn" href="Overcast-v1.0-manual.pdf" target="_blank" rel="noopener">Open</a>
     </div>
    </section>
    <section class="card" aria-labelledby="setup">
     <h2 id="setup">Setup page</h2>
-    <p>Remap knobs and CV, pick engines, edit chords, then build your own flash file.</p>
-    <span class="meta">Runs in the browser · offline copy: 200 KB</span>
+    <p>Remap knobs and CV, pick engines, load DX7 banks, edit chords, then build your own flash file.</p>
+    <span class="meta">Runs in the browser · offline copy: 275 KB</span>
     <div class="btns">
      <a class="btn main" href="../">Open</a>
-     <a class="btn" href="Overcast-v0.9-setup-page-offline.html" download="Overcast-v0.9-setup-page-offline.html">Offline copy</a>
+     <a class="btn" href="Overcast-v1.0-setup-page-offline.html" download="Overcast-v1.0-setup-page-offline.html">Offline copy</a>
     </div>
    </section>
   </div>
+  <section class="whatsnew" aria-labelledby="new">
+   <h3 id="new">New in v1.0</h3>
+   <ul>
+    <li>A 6-operator <b>DX7 engine</b>: TIMBRE picks one of a bank's 32 voices. Five built-in banks, including new orchestra (cellos, strings, horns, brass) and electric-piano banks, plus three banks of your own from .syx files.</li>
+    <li>New factory sounds: strings stab, choir pad, DX7 orchestral strings, DX7 electric piano. Switching slots never plays a sound.</li>
+    <li>Strings, Organ, Choir and FM sound exactly as in v0.9. Every DX7 voice is level-matched and clean; the output sits 6 dB lower than v0.9.</li>
+   </ul>
+  </section>
+  <p class="prev">Previous version, v0.9: <a href="Overcast-v0.9-firmware.wav" download="Overcast-v0.9-firmware.wav">firmware WAV</a> · <a href="Overcast-v0.9-manual.pdf">manual</a> · <a href="Overcast-v0.9-setup-page-offline.html" download="Overcast-v0.9-setup-page-offline.html">setup page (offline)</a>. Setups from v0.9 load into the v1.0 setup page.</p>
  </div>
 </main>
 
@@ -97,7 +108,7 @@ footer p{margin:0 0 6px;font-size:15px;color:var(--mute)}
 <footer class="band">
  <div class="wrap">
   <p>Source code, changelog and issues: <a href="https://github.com/almogzach/overcast">github.com/almogzach/overcast</a></p>
-  <p>Overcast is unofficial firmware. It is not made or endorsed by Mutable Instruments. Built on Émilie Gillet's open-source Clouds code (MIT License).</p>
+  <p>Overcast is unofficial firmware. It is not made or endorsed by Mutable Instruments. Built on Émilie Gillet's open-source Clouds and Plaits code (MIT License).</p>
  </div>
 </footer>
 </body>

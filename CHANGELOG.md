@@ -2,12 +2,14 @@
 
 Overcast was called Poly-4 up to v0.8.
 
-## v1.0 (in beta, branch `v1.0`)
+## v1.0
 
 - **DX7 engine:** four 6-operator FM voices from Plaits; TIMBRE picks one of 32 voices, CHARACTER sets brightness. Three Plaits banks plus two new ones: **orchestra** (cellos, strings, horns, brass) and **keys** (Plaits' keys plus classic DX7 electric pianos). Room for three user banks.
 - **Factory lineup:** 1 Strings stab, 2 Choir (0.3 s attack, 1.5 s release), 3 DX7 orchestra (STRINGS 2), 4 DX7 keys (E.PIANO 1). All triggered; switching slots never plays a sound.
 - **The v0.9 engines sound exactly as in v0.9** (Strings, Organ, Choir, FM; checked sample by sample).
 - **Clean and balanced DX7:** every voice has its own calibrated level (within a few dB of the others), no voice drives the clipper or the output limiter.
+- **DX7 user banks:** load up to three 32-voice .syx banks on the setup page; they go into the flash file with the setup (quick flash too). Per slot: DX7 bank and strum time. Strings slots get a waveform choice (saw, pulse, both).
+- **Setup format 5:** v0.9 setups upgrade on import.
 - **Delay up to 1.2 s; output 6 dB quieter than v0.9; PITCH floor C0.**
 
 ## v0.9 (first public release)

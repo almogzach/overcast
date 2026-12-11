@@ -1,12 +1,13 @@
 // Poly-4 — browser/Node flash-file builder (MIT License).
 //
 // Mirrors, byte for byte:
-//   poly4/tools/gen_config.py  pack_config()   -> packConfig()   (setup format 4)
+//   poly4/tools/gen_config.py  pack_config()   -> packConfig()   (setup format 5)
 //   poly4/tools/qpsk_wav_encoder.py (-t stm32f4 -s 48000 -b 12000 -c 6000
 //                                    -p 256)    -> encodeWav()
 // and patches the config block (offset 0x200, 640 bytes) into a finalized
-// firmware image. The image footer CRC skips the config block, so the
-// patched image still passes the firmware's boot check.
+// firmware image. The image footer CRC skips the setup area (config block and
+// user DX7 banks, 0x200 to the end of sector 2), so the patched image still
+// passes the firmware's boot check.
 (function (root) {
   'use strict';
 
@@ -23,14 +24,25 @@
   var PARAM_NONE = 0xff;
   var LAYERS = ['SYNTH', 'SYNTH_SHIFT', 'FX_1', 'FX_2', 'FX_3', 'FX_4'];
   var KNOBS = ['POSITION', 'SIZE', 'DENSITY', 'TEXTURE', 'BLEND'];
-  var NUM_ENGINES = 4;
+  var NUM_ENGINES = 5;
+  var NUM_DX_BANKS = 8;           // 5 built-in + 3 user (setup area)
+  var NUM_STRINGS_WAVES = 3;
   var CONFIG_MAGIC = 0x46433450;
-  var CONFIG_VERSION = 4;
+  var CONFIG_VERSION = 5;
   var CONFIG_SIZE = 640;
   var CONFIG_CRC_AT = 636;
   var CONFIG_OFFSET = 0x200;
   var SECTOR_SIZE = 16384;
+  var SETUP_AREA_END = 0x4000;
   var IMAGE_MAGIC = 0x4d493450;
+  // v1.0 DX7 user banks in the setup area (config.h DxUserBankHeader).
+  var NUM_DX_BUILT_IN = 5;
+  var NUM_USER_BANKS = 3;
+  var USER_BANKS_OFFSET = 0x600;
+  var USER_BANK_DATA = 0x800;
+  var USER_BANKS_MAGIC = 0x58443450;  // "P4DX"
+  var BANK_SIZE = 4096;
+  var BANK_NAME_SIZE = 28;
 
   function paramIndex(name) {
     if (name === null || name === undefined || name === 'NONE') return PARAM_NONE;
@@ -98,6 +110,14 @@
       }
     }
     if (!cfg.slot_drone || cfg.slot_drone.length !== 4) errors.push('4 slot play modes needed');
+    for (var s2 = 0; s2 < 4; ++s2) {
+      var bank = cfg.slot_bank && cfg.slot_bank[s2];
+      if (!(bank >= 0 && bank < NUM_DX_BANKS) || Math.round(bank) !== bank) errors.push('slot ' + (s2 + 1) + ': unknown DX7 bank');
+      var wave = cfg.slot_wave && cfg.slot_wave[s2];
+      if (!(wave >= 0 && wave < NUM_STRINGS_WAVES) || Math.round(wave) !== wave) errors.push('slot ' + (s2 + 1) + ': unknown Strings waveform');
+      var strum = cfg.slot_strum && cfg.slot_strum[s2];
+      if (!(strum >= 0 && strum <= 1)) errors.push('slot ' + (s2 + 1) + ': strum out of range');
+    }
     if (!(cfg.root_at_noon >= 12 && cfg.root_at_noon <= 60)) errors.push('PITCH at noon: C0 to C4');
     LAYERS.forEach(function (l) {
       var row = cfg.layer_map[l];
@@ -109,6 +129,7 @@
     if (!(cfg.clock_ppqn >= 1 && cfg.clock_ppqn <= 96)) errors.push('clock pulses per beat: 1 to 96');
     var id = cfg.defaults_id || 0;
     if (!(id >= 0 && id <= 0xffff) || Math.round(id) !== id) errors.push('defaults id out of range');
+    validateUserBanks(cfg, errors);
     return errors;
   }
 
@@ -152,7 +173,10 @@
       b[o++] = i < PARAMS.length ? u8(cfg.param_default[PARAMS[i]]) : 0;
     }
     v.setUint16(o, cfg.defaults_id || 0, true); o += 2;
-    o += 98;  // reserved
+    cfg.slot_bank.forEach(function (x) { b[o++] = x; });
+    cfg.slot_wave.forEach(function (x) { b[o++] = x; });
+    cfg.slot_strum.forEach(function (x) { b[o++] = u8(x); });
+    o += 86;  // reserved
     if (o !== CONFIG_CRC_AT) throw new Error('config layout: ' + o);
     v.setUint32(o, crc32(b.subarray(0, CONFIG_CRC_AT)), true);
     return b;
@@ -164,9 +188,10 @@
   // and glide is off. Returns a new object; format 4 setups pass unchanged.
   function upgradeConfig(cfg) {
     if (!cfg || cfg.version === CONFIG_VERSION) return cfg;
+    if (cfg.version === 4) return upgrade4(cfg);
     if (cfg.version !== 3) throw new Error('setup format ' + cfg.version + ' is not supported');
     var c = JSON.parse(JSON.stringify(cfg));
-    c.version = CONFIG_VERSION;
+    c.version = 4;
     c.slot_values = [0, 1, 2, 3].map(function (s) {
       var sv = {};
       for (var k = 0; k < NUM_SLOT_PARAMS; ++k) sv[PARAMS[k]] = cfg.param_default[PARAMS[k]];
@@ -178,6 +203,17 @@
     c.root_at_noon = 36;
     c.param_default.GLIDE = 0;
     delete c.slot_timbre; delete c.slot_character; delete c.drone_default;
+    return upgrade4(c);
+  }
+
+  // Format 4 (v0.9) to 5 (v1.0): the per-slot engine options start at their
+  // v0.9 sound (first DX7 bank, saw strings, no strum).
+  function upgrade4(cfg) {
+    var c = JSON.parse(JSON.stringify(cfg));
+    c.version = CONFIG_VERSION;
+    c.slot_bank = [0, 0, 0, 0];
+    c.slot_wave = [0, 0, 0, 0];
+    c.slot_strum = [0, 0, 0, 0];
     return c;
   }
 
@@ -189,15 +225,134 @@
     var magic = v.getUint32(at, true), length = v.getUint32(at + 4, true);
     var crc = v.getUint32(at + 8, true), inverse = v.getUint32(at + 12, true);
     if (magic !== IMAGE_MAGIC || ((~inverse) >>> 0) !== crc || length !== at) return false;
+    if (length < SETUP_AREA_END) return false;
     var c = crc32(image.subarray(0, CONFIG_OFFSET));
-    c = crc32(image.subarray(CONFIG_OFFSET + CONFIG_SIZE, length), c);
+    c = crc32(image.subarray(SETUP_AREA_END, length), c);
     return c === crc;
   }
 
-  // A copy of the finalized firmware image with a new config block.
+  // ---- DX7 user banks ------------------------------------------------------
+
+  function b64ToBytes(s) {
+    if (typeof atob === 'function') return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); });
+    return new Uint8Array(Buffer.from(s, 'base64'));
+  }
+  function bytesToB64(b) {
+    if (typeof btoa === 'function') {
+      var s = '';
+      for (var i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192));
+      return btoa(s);
+    }
+    return Buffer.from(b).toString('base64');
+  }
+
+  // Keeps every parameter of a packed voice inside the DX7's ranges (some
+  // banks on the internet hold 127 where the DX7 allows 99); returns the
+  // number of values changed.
+  function clampVoice(v) {
+    var n = 0;
+    function lim(i, max) { if (v[i] > max) { v[i] = max; ++n; } }
+    function mask(i, m) { if (v[i] & ~m) { v[i] &= m; ++n; } }
+    for (var op = 0; op < 6; ++op) {
+      var b = op * 17;
+      for (var i = 0; i <= 10; ++i) lim(b + i, 99);
+      lim(b + 14, 99); lim(b + 16, 99);
+      mask(b + 11, 0x0f); mask(b + 13, 0x1f); mask(b + 15, 0x3f);
+      if (((v[b + 12] >> 3) & 0x0f) > 14) { v[b + 12] = (14 << 3) | (v[b + 12] & 7); ++n; }
+      mask(b + 12, 0x7f);
+    }
+    for (var j = 102; j <= 109; ++j) lim(j, 99);
+    mask(110, 0x1f); mask(111, 0x0f);
+    for (var k = 112; k <= 115; ++k) lim(k, 99);
+    mask(116, 0x7f); lim(117, 48);
+    for (var c = 118; c < 128; ++c) if (v[c] < 32 || v[c] > 126) { v[c] = 32; ++n; }
+    return n;
+  }
+
+  function voiceNames(body) {
+    var names = [];
+    for (var i = 0; i < 32; ++i) {
+      var s = '';
+      for (var c = 0; c < 10; ++c) s += String.fromCharCode(body[i * 128 + 118 + c]);
+      names.push(s.replace(/\s+$/, ''));
+    }
+    return names;
+  }
+
+  // Reads a DX7 32-voice bank: a bulk dump (F0 43 0n 09 20 00, 4096 bytes,
+  // checksum, F7) anywhere in the file, or the 4096 bytes alone. Returns
+  // {data (base64), names, clamped}; throws with a readable reason.
+  function parseSyx(bytes) {
+    var body = null;
+    for (var i = 0; i + 4104 <= bytes.length; ++i) {
+      if (bytes[i] === 0xf0 && bytes[i + 1] === 0x43 && (bytes[i + 2] & 0xf0) === 0 &&
+          bytes[i + 3] === 0x09 && bytes[i + 4] === 0x20 && bytes[i + 5] === 0x00) {
+        var b = bytes.subarray(i + 6, i + 6 + BANK_SIZE), sum = 0;
+        for (var j = 0; j < BANK_SIZE; ++j) sum += b[j];
+        if (((-sum) & 0x7f) !== bytes[i + 6 + BANK_SIZE]) throw new Error('the bank\'s checksum is wrong (damaged file?)');
+        body = new Uint8Array(b);
+        break;
+      }
+    }
+    if (!body && bytes.length === BANK_SIZE) body = new Uint8Array(bytes);
+    if (!body) {
+      if (bytes.length >= 6 && bytes[0] === 0xf0 && bytes[1] === 0x43 && bytes[3] === 0x00)
+        throw new Error('that is a single-voice dump: a 32-voice bank (4104 bytes) is needed');
+      throw new Error('no DX7 32-voice bank in this file (a 4104-byte .syx is expected)');
+    }
+    var clamped = 0;
+    for (var v = 0; v < 32; ++v) clamped += clampVoice(body.subarray(v * 128, (v + 1) * 128));
+    return { data: bytesToB64(body), names: voiceNames(body), clamped: clamped };
+  }
+
+  function validateUserBanks(cfg, errors) {
+    if (cfg.user_banks === undefined) return;
+    if (!Array.isArray(cfg.user_banks) || cfg.user_banks.length !== NUM_USER_BANKS) {
+      errors.push('user_banks must list 3 banks (null when empty).');
+      return;
+    }
+    cfg.user_banks.forEach(function (ub, i) {
+      if (ub === null) return;
+      if (typeof ub.name !== 'string' || typeof ub.data !== 'string') { errors.push('User bank ' + (i + 1) + ' is malformed.'); return; }
+      try { if (b64ToBytes(ub.data).length !== BANK_SIZE) errors.push('User bank ' + (i + 1) + ' is not 4096 bytes.'); }
+      catch (e) { errors.push('User bank ' + (i + 1) + ' is not valid base64.'); }
+    });
+  }
+
+  // Writes the user banks into the setup area of an image (header at 0x600,
+  // data at 0x800 + 4 KB each). With no user bank the area stays empty, as in
+  // the factory image.
+  function writeUserBanks(image, banks) {
+    if (!banks || !banks.some(function (b) { return b; })) return;
+    var h = new Uint8Array(108), v = new DataView(h.buffer);
+    v.setUint32(0, USER_BANKS_MAGIC, true);
+    v.setUint16(4, 1, true);
+    v.setUint16(6, NUM_USER_BANKS, true);
+    for (var u = 0; u < NUM_USER_BANKS; ++u) {
+      var at = USER_BANK_DATA + u * BANK_SIZE, e = 8 + u * 32;
+      var data = new Uint8Array(BANK_SIZE);
+      if (banks[u]) {
+        data = b64ToBytes(banks[u].data);
+        for (var x = 0; x < 32; ++x) clampVoice(data.subarray(x * 128, (x + 1) * 128));
+        v.setUint32(e, crc32(data), true);
+        var nm = String(banks[u].name || ('User bank ' + (u + 1)));
+        for (var c = 0; c < BANK_NAME_SIZE - 1 && c < nm.length; ++c) {
+          var code = nm.charCodeAt(c);
+          h[e + 4 + c] = code >= 32 && code < 127 ? code : 63;
+        }
+      }
+      image.set(data, at);
+    }
+    v.setUint32(104, crc32(h.subarray(0, 104)), true);
+    image.set(h, USER_BANKS_OFFSET);
+  }
+
+  // A copy of the finalized firmware image with a new config block (and the
+  // setup's DX7 user banks).
   function patchImage(baseImage, cfg) {
     var image = new Uint8Array(baseImage);
     image.set(packConfig(cfg), CONFIG_OFFSET);
+    writeUserBanks(image, cfg.user_banks);
     if (!verifyImage(image)) throw new Error('firmware image failed its check');
     return image;
   }
@@ -331,7 +486,10 @@
     crc32: crc32, u8: u8, validateConfig: validateConfig, packConfig: packConfig,
     upgradeConfig: upgradeConfig,
     verifyImage: verifyImage, patchImage: patchImage, encodeWav: encodeWav,
-    wavSeconds: wavSeconds
+    wavSeconds: wavSeconds,
+    NUM_DX_BUILT_IN: NUM_DX_BUILT_IN, NUM_USER_BANKS: NUM_USER_BANKS,
+    parseSyx: parseSyx, voiceNames: voiceNames, b64ToBytes: b64ToBytes,
+    writeUserBanks: writeUserBanks
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Poly4Flash = api;

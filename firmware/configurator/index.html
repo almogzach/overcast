@@ -98,7 +98,7 @@ button{cursor:pointer}
     <h1>Overcast setup</h1>
     <p>Change what the knobs do, the engines, the chord tables and the starting values. Then build a flash file and play it into Clouds.</p>
    </div>
-   <span class="fwtag">for firmware <b>v0.9</b> · setup format 4</span>
+   <span class="fwtag">for firmware <b>v1.0</b> · setup format 5</span>
   </div>
   <div class="split">
    <div class="plate" id="plate" aria-label="Clouds panel with the knobs of the chosen screen">
@@ -149,6 +149,21 @@ input[type=range]{width:100%;height:44px;accent-color:var(--ink);margin:0}
  <div class="wrap">
   <div class="sh"><h2>Slots</h2><p>The four orange screens. Each slot has its own engine, play mode and starting sound: where it is at power-up until you save on the module.</p></div>
   <div class="slots" id="slotcards"></div>
+ </div>
+</section>
+
+<style>
+.ubanks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media(max-width:900px){.ubanks{grid-template-columns:minmax(0,1fr)}}
+.ubank{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:10px;align-content:start}
+.ubank h3{display:flex;align-items:center;gap:10px}
+.ubank .voices{font-size:13px;color:var(--mute);line-height:1.5;columns:2;column-gap:14px}
+.ubank .row{display:flex;gap:8px;flex-wrap:wrap}
+</style>
+<section class="band" id="userbanks">
+ <div class="wrap">
+  <div class="sh"><h2>DX7 user banks</h2><p>Load up to three DX7 banks of 32 voices (.syx bulk dumps, 4104 bytes: Dexed and most DX7 sites save them). A slot playing DX7 picks one as User bank 1 to 3, and TIMBRE picks its voice. They go into the flash file with the setup, quick flash too. An empty user bank plays a built-in bank.</p></div>
+  <div class="ubanks" id="ubankcards"></div>
  </div>
 </section>
 
@@ -265,12 +280,12 @@ input[type=range]{width:100%;height:44px;accent-color:var(--ink);margin:0}
 </style>
 <section class="band" id="flash">
  <div class="wrap">
-  <div class="sh"><h2>Build and flash</h2><p>The flash file is made here in the browser from the v0.9 firmware and this setup. Nothing is sent anywhere.</p></div>
+  <div class="sh"><h2>Build and flash</h2><p>The flash file is made here in the browser from the v1.0 firmware and this setup. Nothing is sent anywhere.</p></div>
   <div class="flash">
    <div>
     <div class="kind" role="radiogroup" aria-label="Flash type">
-     <label><input type="radio" name="kind" value="full" checked><b>Full flash</b><span>Firmware v0.9 and this setup, about 89 s. Use it the first time, and whenever the module runs older firmware.</span></label>
-     <label><input type="radio" name="kind" value="quick"><b>Quick flash</b><span>This setup only, about 22 s. Needs Overcast v0.9 or later already on the module.</span></label>
+     <label><input type="radio" name="kind" value="full" checked><b>Full flash</b><span>Firmware v1.0 and this setup, about 2 minutes. Use it the first time, and whenever the module runs older firmware.</span></label>
+     <label><input type="radio" name="kind" value="quick"><b>Quick flash</b><span>This setup only (with your DX7 user banks), about 22 s. Needs Overcast v1.0 already on the module.</span></label>
     </div>
     <button class="btn main" id="build" style="width:100%">Build flash file</button>
     <div class="result" id="result" hidden></div>
@@ -367,7 +382,10 @@ const ENGINES = [
   ['Ensemble Strings','Detune and brightness','Ensemble depth'],
   ['Tonewheel Organ','8 drawbar registrations','Rotary: off, slow, fast'],
   ['Vox Choir','Vowel, oo to ee','Chest to head voice'],
-  ['FM Glass Pad','Ratio path 1:1 to 1:7','Brightness, then grit']];
+  ['FM Glass Pad','Ratio path 1:1 to 1:7','Brightness, then grit'],
+  ['DX7 FM','Voice (1 of the bank\'s 32)','Brightness (noon = as programmed)']];
+const ENGINE_DX = 4, ENGINE_STRINGS = 0, STRUM_MAX_MS = 80;
+const WAVES = ['Saw','Pulse, TIMBRE = width','Saw + pulse'];
 const VOICINGS = ['Close','Inversion 1','Inversion 2','Inversion 3','Drop-2','Open','Wide','Bass'];
 const CHMODES = ['I','II','I+II','Ensemble'];
 const STEPS = {CHORD:12,VOICING:8,TABLE:4,CHORUS_MODE:4};
@@ -375,6 +393,22 @@ const LIB = [['Major',[0,400,700,1200]],['Minor',[0,300,700,1200]],['maj7',[0,40
 const NOTE = ['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
 
 let FW = null, BASE = null, FACTORY = null, cfg = null, name = '';
+// DX7 banks: built-in names and voices come with the firmware; user banks
+// live in the setup (cfg.user_banks: 3 x null or {name, data (base64)}).
+const userBanks = () => cfg.user_banks || [null, null, null];
+const ubVoices = {};
+function bankVoices(b){
+  if (b < F.NUM_DX_BUILT_IN) return FW.dx_voice_names[b];
+  const u = userBanks()[b - F.NUM_DX_BUILT_IN];
+  if (!u) return FW.dx_voice_names[b - F.NUM_DX_BUILT_IN];
+  if (!ubVoices[u.data]) ubVoices[u.data] = F.voiceNames(F.b64ToBytes(u.data));
+  return ubVoices[u.data];
+}
+function bankName(b){
+  if (b < F.NUM_DX_BUILT_IN) return (b + 1) + ' · ' + FACTORY.dx_bank_names[b];
+  const u = userBanks()[b - F.NUM_DX_BUILT_IN], n = b - F.NUM_DX_BUILT_IN + 1;
+  return 'User ' + n + ' · ' + (u ? u.name : 'empty (plays bank ' + n + ')');
+}
 let screen = 'SYNTH', selKnob = 'POSITION', viewSlot = 0, table = 0, built = null, db = null, uid = null, downloads = null;
 
 // ---- value text -------------------------------------------------------------
@@ -455,6 +489,10 @@ function renderPanel(){
 function slotControl(s, p){
   const v = cfg.slot_values[s][p], id = 'sv-' + s + '-' + p, E = ENGINES[cfg.slot_engine[s]];
   const lab = p === 'TIMBRE' ? 'Timbre: ' + E[1] : p === 'CHARACTER' ? 'Character: ' + E[2] : LABEL[p];
+  if (p === 'TIMBRE' && cfg.slot_engine[s] === ENGINE_DX) {
+    const names = bankVoices(cfg.slot_bank[s]), cur = Math.min(31, Math.floor(v * 32));
+    return '<label class="field"><span>Voice (TIMBRE)</span><select id="' + id + '" data-sv="TIMBRE" data-s="' + s + '">' + names.map((n, i) => '<option value="' + ((i + .5) / 32) + '"' + (i === cur ? ' selected' : '') + '>' + (i + 1) + ' · ' + esc(n) + '</option>').join('') + '</select></label>';
+  }
   if (STEPS[p]) {
     const n = STEPS[p], t = cfg.tables[stepOf('TABLE', cfg.slot_values[s].TABLE)];
     const name = i => p === 'CHORD' ? (i + 1) + ' · ' + t.chords[i].name : p === 'VOICING' ? VOICINGS[i] : cfg.tables[i].name;
@@ -462,11 +500,27 @@ function slotControl(s, p){
   }
   return '<div class="rng"><div class="lab"><label for="' + id + '">' + esc(lab) + '</label><span id="o' + id + '">' + esc(show(p, v)) + '</span></div><input type="range" id="' + id + '" min="0" max="255" step="1" value="' + F.u8(v) + '" data-sv="' + p + '" data-s="' + s + '"></div>';
 }
+const strumText = v => { const ms = Math.round(F.u8(v) / 255 * STRUM_MAX_MS); return ms ? ms + ' ms' : 'off'; };
+function renderUserBanks(){
+  $('ubankcards').innerHTML = [0, 1, 2].map(u => {
+    const b = userBanks()[u];
+    return '<div class="ubank"><h3><span class="led o"></span>User bank ' + (u + 1) + '</h3>' +
+      (b ? '<label class="field"><span>Name (shown here only)</span><input type="text" maxlength="27" value="' + esc(b.name) + '" data-ubname="' + u + '"></label>' +
+           '<div class="voices">' + bankVoices(F.NUM_DX_BUILT_IN + u).map((n, i) => (i + 1) + ' ' + esc(n)).join('<br>') + '</div>' +
+           '<div class="row"><label class="btn">Replace…<input type="file" accept=".syx,.SYX,application/octet-stream" data-ubload="' + u + '" hidden></label><button class="btn quiet" data-ubdel="' + u + '">Remove</button></div>'
+         : '<p class="mute small">Empty: a slot set to User bank ' + (u + 1) + ' plays built-in bank ' + (u + 1) + '.</p>' +
+           '<div class="row"><label class="btn">Load .syx…<input type="file" accept=".syx,.SYX,application/octet-stream" data-ubload="' + u + '" hidden></label></div>') +
+      '<p class="err" id="uberr-' + u + '" role="status"></p></div>';
+  }).join('');
+}
 function renderSlots(){
   $('slotcards').innerHTML = [0,1,2,3].map(s => {
     const e = cfg.slot_engine[s], d = cfg.slot_drone[s];
     return '<div class="slot"><h3><span class="led o"></span>Slot ' + (s + 1) + '</h3>' +
       '<label class="field"><span>Engine</span><select data-eng="' + s + '">' + ENGINES.map((x, i) => '<option value="' + i + '"' + (i === e ? ' selected' : '') + '>' + esc(x[0]) + '</option>').join('') + '</select></label>' +
+      (e === ENGINE_DX ? '<label class="field"><span>DX7 bank</span><select data-bank="' + s + '">' + Array.from({length: FACTORY.dx_bank_names.length}, (_, b) => '<option value="' + b + '"' + (b === cfg.slot_bank[s] ? ' selected' : '') + '>' + esc(bankName(b)) + '</option>').join('') + '</select></label>' +
+        '<div class="rng"><div class="lab"><label for="strum-' + s + '">Strum, low to high</label><span id="ostrum-' + s + '">' + strumText(cfg.slot_strum[s]) + '</span></div><input type="range" id="strum-' + s + '" min="0" max="255" step="1" value="' + F.u8(cfg.slot_strum[s]) + '" data-strum="' + s + '"></div>' : '') +
+      (e === ENGINE_STRINGS ? '<label class="field"><span>Waveform</span><select data-wave="' + s + '">' + WAVES.map((w, i) => '<option value="' + i + '"' + (i === cfg.slot_wave[s] ? ' selected' : '') + '>' + esc(w) + '</option>').join('') + '</select></label>' : '') +
       '<div class="field"><span>Plays</span><div class="seg">' + [[1,'Drone'],[0,'Triggered']].map(([v, l]) => '<label><input type="radio" name="mode' + s + '" value="' + v + '" data-mode="' + s + '"' + ((d ? 1 : 0) === v ? ' checked' : '') + '>' + l + '</label>').join('') + '</div></div>' +
       ['CHORD','VOICING','TABLE','CUTOFF','TIMBRE','CHARACTER'].map(p => slotControl(s, p)).join('') +
       '<p class="sub">Envelope (LOAD held)</p>' +
@@ -540,6 +594,10 @@ function changes(){
   cfg.slot_engine.forEach((e, s) => { if (e !== f.slot_engine[s]) out.push('Slot ' + (s + 1) + ': ' + ENGINES[e][0]); });
   cfg.slot_values.forEach((sv, s) => SLOTP.forEach(p => { if (F.u8(sv[p]) !== F.u8(f.slot_values[s][p])) { const keep = viewSlot; viewSlot = s; out.push('Slot ' + (s + 1) + ' ' + LABEL[p].toLowerCase() + ': ' + show(p, sv[p])); viewSlot = keep; } }));
   cfg.slot_drone.forEach((d, s) => { if (!!d !== !!f.slot_drone[s]) out.push('Slot ' + (s + 1) + ': ' + (d ? 'drone' : 'triggered')); });
+  cfg.slot_bank.forEach((b, s) => { if (b !== f.slot_bank[s] && cfg.slot_engine[s] === ENGINE_DX) out.push('Slot ' + (s + 1) + ' DX7 bank: ' + bankName(b)); });
+  cfg.slot_wave.forEach((w, s) => { if (w !== f.slot_wave[s] && cfg.slot_engine[s] === ENGINE_STRINGS) out.push('Slot ' + (s + 1) + ' waveform: ' + WAVES[w]); });
+  cfg.slot_strum.forEach((x, s) => { if (F.u8(x) !== F.u8(f.slot_strum[s]) && cfg.slot_engine[s] === ENGINE_DX) out.push('Slot ' + (s + 1) + ' strum: ' + strumText(x)); });
+  userBanks().forEach((b, u) => { if (b) out.push('User bank ' + (u + 1) + ': ' + b.name); });
   if (cfg.root_at_noon !== f.root_at_noon) out.push('PITCH at noon: ' + noteName(cfg.root_at_noon));
   for (const s of SCREENS) cfg.layer_map[s[0]].forEach((p, i) => { if (p !== f.layer_map[s[0]][i]) out.push(s[1] + ', ' + F.KNOBS[i] + ': ' + (p ? LABEL[p] : 'nothing')); });
   cfg.cv_map.forEach((p, i) => { if (p !== f.cv_map[i]) out.push(['SIZE','TEXTURE','BLEND'][i] + ' CV: ' + (p ? LABEL[p] : 'nothing')); });
@@ -561,11 +619,18 @@ function renderStatus(){
   $('changes').innerHTML = ch.map(c => '<li>' + esc(c) + '</li>').join('');
   store.set(DRAFT_KEY, {cfg, name, fresh: $('fresh').checked});
 }
-function renderAll(){ renderPanel(); renderSlots(); renderChords(); renderValues(); renderClock(); renderStatus(); }
+function renderAll(){ renderPanel(); renderSlots(); renderUserBanks(); renderChords(); renderValues(); renderClock(); renderStatus(); }
 function changed(){ built = null; $('result').hidden = true; renderStatus(); }
 
 // ---- events --------------------------------------------------------------------------
 document.addEventListener('click', e => {
+  const del = e.target.closest('[data-ubdel]');
+  if (del) {
+    const u = +del.dataset.ubdel;
+    if (del.dataset.sure) { const banks = userBanks().slice(); banks[u] = null; cfg.user_banks = banks.some(b => b) ? banks : undefined; if (!cfg.user_banks) delete cfg.user_banks; renderUserBanks(); renderSlots(); changed(); }
+    else { del.dataset.sure = 1; del.textContent = 'Remove for good?'; }
+    return;
+  }
   const t = e.target.closest('[data-vs],[data-s],[data-k],[data-t],[data-play]');
   if (!t) return;
   if (t.dataset.vs !== undefined) { viewSlot = +t.dataset.vs; renderPanel(); return; }
@@ -579,6 +644,9 @@ document.addEventListener('change', e => {
   if (d.k !== undefined && t.tagName === 'SELECT') { cfg.layer_map[screen][F.KNOBS.indexOf(d.k)] = t.value === 'NONE' ? null : t.value; selKnob = d.k; renderPanel(); }
   else if (d.cv !== undefined) { cfg.cv_map[+d.cv] = t.value === 'NONE' ? null : t.value; renderPanel(); }
   else if (d.eng !== undefined) { cfg.slot_engine[+d.eng] = +t.value; renderSlots(); renderPanel(); }
+  else if (d.bank !== undefined) { cfg.slot_bank[+d.bank] = +t.value; renderSlots(); renderPanel(); }
+  else if (d.wave !== undefined) cfg.slot_wave[+d.wave] = +t.value;
+  else if (d.ubload !== undefined) { loadUserBank(+d.ubload, t); return; }
   else if (d.mode !== undefined) cfg.slot_drone[+d.mode] = +t.value;
   else if (d.sv !== undefined && t.tagName === 'SELECT') { cfg.slot_values[+d.s][d.sv] = +t.value; renderSlots(); renderPanel(); }
   else if (t.id === 'noon') { cfg.root_at_noon = +t.value; renderPanel(); }
@@ -602,11 +670,26 @@ document.addEventListener('input', e => {
   else if (t.id === 'tablename') { cfg.tables[table].name = t.value.trim() || 'Table ' + (table + 1); $('ttabs').children[table].textContent = (table + 1) + ' · ' + cfg.tables[table].name; renderPanel(); }
   else if (d.nvn !== undefined) cfg.note_values[+d.nvn].name = t.value.trim() || '?';
   else if (d.nvb !== undefined) { const b = parseFloat(t.value); if (!(b >= 0.001 && b <= 65.535)) { t.setCustomValidity('0.001 to 65'); return; } t.setCustomValidity(''); cfg.note_values[+d.nvb].beats = b; }
+  else if (d.strum !== undefined) { cfg.slot_strum[+d.strum] = +t.value / 255; $('ostrum-' + d.strum).textContent = strumText(cfg.slot_strum[+d.strum]); }
+  else if (d.ubname !== undefined) { const b = userBanks()[+d.ubname]; if (b) { b.name = t.value.trim() || 'User bank ' + (+d.ubname + 1); renderSlots(); } }
   else if (t.id === 'outlvl') { cfg.output_level = +t.value / 255; showLevels(); }
   else if (t.id === 'ledlvl') { cfg.led_brightness = +t.value / 255; showLevels(); }
   else return;
   changed();
 });
+async function loadUserBank(u, input){
+  const f = input.files[0]; input.value = ''; if (!f) return;
+  const err = $('uberr-' + u); err.textContent = '';
+  try {
+    if (f.size > 1 << 20) throw new Error('that file is too big for a DX7 bank');
+    const b = F.parseSyx(new Uint8Array(await f.arrayBuffer()));
+    const banks = userBanks().slice();
+    banks[u] = {name: f.name.replace(/\.syx$/i, '').slice(0, 27) || 'User bank ' + (u + 1), data: b.data};
+    cfg.user_banks = banks;
+    renderUserBanks(); renderSlots(); changed();
+    if (b.clamped) { $('uberr-' + u).className = 'mute small'; $('uberr-' + u).textContent = b.clamped + ' value' + (b.clamped > 1 ? 's were' : ' was') + ' past the DX7\'s range and set to its limit.'; }
+  } catch (e) { err.textContent = 'Couldn\'t load that bank: ' + (e.message || e); }
+}
 $('tablereset').onclick = () => { cfg.tables[table] = clone(FACTORY.tables[table]); renderChords(); renderPanel(); changed(); };
 $('nvreset').onclick = () => { cfg.note_values = clone(FACTORY.note_values); renderClock(); changed(); };
 

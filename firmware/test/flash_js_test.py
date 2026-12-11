@@ -131,6 +131,34 @@ def main():
     ok = ok and r.returncode == 0
   check(ok, 'patched images pass the firmware image + config checks')
 
+  print('DX7 user banks')
+  bank = 'poly4/dsp/dx/banks/overcast_4_orchestra.syx'
+  out = json.loads(node('''
+    const F = require(%r); const fs = require('fs');
+    const base = new Uint8Array(fs.readFileSync(%r));
+    const syx = new Uint8Array(fs.readFileSync(%r));
+    const b = F.parseSyx(syx);
+    const hot = new Uint8Array(syx); hot[6 + 5 * 128 + 3] = 127;  // out of range
+    let sum = 0; for (let i = 6; i < 4102; ++i) sum += hot[i]; hot[4102] = (-sum) & 0x7f;
+    const h = F.parseSyx(hot);
+    let bad = ''; try { F.parseSyx(syx.subarray(0, 300)); } catch (e) { bad = e.message; }
+    const cfg = JSON.parse(JSON.stringify(require(%r)[0]));
+    cfg.user_banks = [{name: 'My orchestra', data: b.data}, null, {name: 'Clamped', data: h.data}];
+    fs.writeFileSync(%r, F.patchImage(base, cfg));
+    console.log(JSON.stringify({names: b.names.slice(0, 2), clamped: b.clamped, hot: h.clamped, bad,
+                                errors: F.validateConfig(cfg)}));
+  ''' % (os.path.abspath(JS), os.path.abspath(IMAGE), os.path.abspath(bank),
+         os.path.join(TMP, 'configs.json'), os.path.join(TMP, 'banks.bin'))))
+  check(out['names'][0] == 'CELLO 1' and out['clamped'] == 0 and out['hot'] == 1 and
+        'no DX7 32-voice bank' in out['bad'] and not out['errors'],
+        'a .syx bank reads (names, range clamp, bad files refused)')
+  r = subprocess.run(['build/poly4_test/image_check', os.path.join(TMP, 'banks.bin')],
+                     capture_output=True, text=True)
+  print('    ' + r.stdout.strip().replace('\n', '\n    '))
+  check(r.returncode == 0 and '1 "My orchestra" (voice 1 CELLO 1' in r.stdout and
+        ' 2 empty' in r.stdout and '3 "Clamped"' in r.stdout,
+        'the firmware accepts the user banks the page writes')
+
   print('flash WAV')
   for quick in (False, True):
     name = 'quick' if quick else 'full'

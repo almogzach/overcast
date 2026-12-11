@@ -1,6 +1,6 @@
 # Overcast v1.0: development notes and lessons learned
 
-*Status on 2026-12-11: beta 7 on branch `v1.0`. Code name and source tree: `poly4`.*
+*Status on 2026-12-11: **v1.0 released** (beta 7 approved by Zach, merged into `main`, live on GitHub Pages). Code name and source tree: `poly4`.*
 
 ## 1. Where things are
 
@@ -26,7 +26,7 @@
 | 4 | Output 6 dB lower (`output_level` 114/255, limiter ceiling −8 dBFS) | (His loudness feedback had been about beta 2) |
 | 5 | DX7 distortion fixed (`kDxGain` 0.04, trim split around the filter). The DX7 key is held until the slot envelope releases, so ATTACK and RELEASE shape DX7 notes. Variant WAV with PITCH noon on C0 for his KB-1. | Piano clean. Slot 4's keys bank is percussive past noon (drums, mallets) and unusable for chords. Asked for the same fix on slot 2 and every engine. |
 | 6 | **Bank 4:** flutes, pipes, strings and harps, on slot 4 (SOFT FLUTE). Per-voice DX7 levels. Transparent DX7 clipper. Juno filter drive 0.35 → 0.12 for every engine. DC blockers on DX7 and FM. | "Terrible." Slot 1 Strings muddy, slot 3 Choir "choking", unlike v0.9. Slot 2 had noisy voices. Slot 4 still percussive (harps). Asked to roll back to engines that worked. |
-| 7 | **Rollback and new lineup.** Strings, Organ, Choir and FM are sample-identical to v0.9 again (filter drive back to 0.35, FM DC blocker removed; `v09_engines_test`). 1 Strings stab, 2 Choir (triggered, 0.3 s / 1.5 s), 3 DX7 orchestra bank (STRINGS 2), 4 DX7 keys bank (E.PIANO 1). DX7 gain moved after the filter. Voice levels fine-tuned on the module path, peaks 2 dB under the limiter. No strike on entering a silent triggered slot. | Approved both auditions before the build ("everything sounds good") |
+| 7 | **Rollback and new lineup.** Strings, Organ, Choir and FM are sample-identical to v0.9 again (filter drive back to 0.35, FM DC blocker removed; `v09_engines_test`). 1 Strings stab, 2 Choir (triggered, 0.3 s / 1.5 s), 3 DX7 orchestra bank (STRINGS 2), 4 DX7 keys bank (E.PIANO 1). DX7 gain moved after the filter. Voice levels fine-tuned on the module path, peaks 2 dB under the limiter. No strike on entering a silent triggered slot. | Approved both auditions before the build ("everything sounds good"), then the build: "this version is good". Released as v1.0. |
 
 ## 3. Current factory setup (format 5, `defaults_id` 0x0A04)
 
@@ -191,21 +191,14 @@ Run everything from `eurorack/` with the `poly4` link in place.
 
 Preview: −38 to −31 dBFS RMS per section, peak −12 dBFS, the limiter never acts.
 
-## 8. Still to do for v1.0 (stage 3)
+## 8. The v1.0 release
 
-- **Setup page for format 5:**
-  - 5 engines;
-  - a DX7 bank per slot (7 banks);
-  - strum and Strings waveform per slot;
-  - loading user `.syx` banks into the setup area (header and CRC);
-  - quick flash including banks;
-  - upgrading older setups;
-  - labels.
-- Update `build_page.py` and `page_test`.
-- Manual pages: DX7, the new lineup, banks 4 and 5, delay and output level.
-- Design document for v1.0. Finish the CHANGELOG and README.
-- Final `defaults_id` and VERSION 1.0. Merge into `main`, update `docs/` (setup page, download page), publish.
-- Offered, not yet asked for:
+- **Firmware:** the v1.0 image and WAV are byte-identical to beta 7 (`VERSION` 1.0 is not in the image; `defaults_id` stays 0x0A04, so a module on beta 7 keeps its saved sounds and need not be reflashed). Image 139,864 B, WAV 128 s.
+- **Setup page (format 5):** DX7 engine, a bank per DX7 slot (5 built-in + 3 user), TIMBRE as a list of the bank's 32 voice names (`firmware.json` → `dx_voice_names`, from the `.syx` files), strum (0–80 ms) per DX7 slot, waveform per Strings slot, and a "DX7 user banks" section that loads `.syx` files (`parseSyx`: bulk dump or raw 4096 B, values clamped to DX7 ranges) into `cfg.user_banks`. `writeUserBanks` puts the header at 0x600 and the data at 0x800/0x1800/0x2800, so quick flash carries the banks. `page_test.py`: 28 checks (page WAV == Python WAV with a user bank, bootloader decode, `image_check` reads the bank).
+- **Manual:** canvas "Overcast v1.0 user manual" (five-engine table, DX7 banks, v1.0 flash times, 6 dB lower output); PDF in `docs/download/`.
+- **Download page:** v1.0 WAV, manual and offline setup page, a "New in v1.0" list, and the v0.9 files kept as the previous version.
+- **Offered, not yet asked for:**
   - an input level for external audio, or routing it through the slot's filter (today it joins after the filter and envelope and goes through every effect);
   - user-bank levels (user banks play at 0 dB today);
+  - a v1.0 design document (the v0.9 one plus these notes cover it today);
   - Reddit and Facebook post drafts.

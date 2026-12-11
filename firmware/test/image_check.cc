@@ -1,5 +1,6 @@
 // Poly-4 — runs the firmware's own boot checks on a flash image file:
-// VerifyImage (footer CRC) and ConfigIsValid (config block at 0x200).
+// VerifyImage (footer CRC), ConfigIsValid (config block at 0x200) and
+// InitDxBanks (DX7 user banks in the setup area).
 //   image_check <image.bin>   (application image, base 0x08008000)
 // Exit 0 when both pass. Prints the config fields the configurator writes.
 #include <cstdio>
@@ -7,6 +8,7 @@
 #include <vector>
 
 #include "poly4/config.h"
+#include "poly4/dsp/dx/dx_banks.h"
 
 using namespace poly4;
 
@@ -37,5 +39,20 @@ int main(int argc, char** argv) {
          config.slot_engine[2], config.slot_engine[3], config.slot_drone[0],
          config.slot_drone[1], config.slot_drone[2], config.slot_drone[3],
          config.root_at_noon, config.clock_ppqn, config.output_level);
+  // v1.0 DX7 user banks: what the firmware's own check (InitDxBanks) accepts.
+  InitDxBanks(&aligned[0]);
+  printf("user banks:");
+  for (int u = 0; u < kNumUserBanks; ++u) {
+    const uint8_t* bank = DxBank(kNumDxBuiltInBanks + u);
+    bool user = bank == &aligned[kDxUserBankDataOffset + u * kUserBankSize];
+    if (user) {
+      const DxUserBankHeader* h = reinterpret_cast<const DxUserBankHeader*>(
+          &aligned[kDxUserBanksOffset]);
+      printf(" %d \"%.27s\" (voice 1 %.10s)", u + 1, h->entry[u].name, bank + 118);
+    } else {
+      printf(" %d empty", u + 1);
+    }
+  }
+  printf("\n");
   return image_ok && config_ok ? 0 : 1;
 }

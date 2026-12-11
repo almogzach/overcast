@@ -14,6 +14,7 @@ import zlib
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'tools'))
 import gen_config  # noqa: E402
+import gen_dx_banks  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -24,12 +25,18 @@ def main():
   if image[0x200:0x200 + 640] != gen_config.pack_config(gen_config.CONFIG):
     sys.exit('the image does not hold the factory setup block')
   defaults = json.loads(json.dumps(gen_config.CONFIG))
+  # Voice names of the built-in DX7 banks (the page lists them for TIMBRE).
+  voice_names = []
+  for bank_file, _ in gen_dx_banks.BANKS:
+    body = gen_dx_banks.read_bank(os.path.join(HERE, '..', 'dsp', 'dx', 'banks', bank_file))
+    voice_names.append([body[v * 128 + 118:v * 128 + 128].decode('ascii').rstrip() for v in range(32)])
   firmware = {
     'firmware': version,
     'config_version': gen_config.CONFIG['version'],
     'image_crc32': zlib.crc32(image) & 0xffffffff,
     'image_bytes': len(image),
     'defaults': defaults,
+    'dx_voice_names': voice_names,
     'image_base64': base64.b64encode(image).decode('ascii'),
   }
   page = os.path.join(out, 'page')
