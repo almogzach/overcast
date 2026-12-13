@@ -6,7 +6,7 @@ It is a sibling of Overcast, on the `rain` branch of the same repository. It reu
 
 ## Flashing
 
-Same as Overcast: hold FREEZE while powering on, then play `Rain v0.1-beta1 firmware.wav` into IN L.
+Same as Overcast: hold FREEZE while powering on, then play `Rain v0.1-beta2 firmware.wav` into IN L.
 
 - Calibration (sector 1) is shared with stock Clouds and Overcast.
 - Overcast's saved sounds are not loaded. Rain starts from its factory sound, and its first save (FREEZE + LOAD) erases Overcast's save sector.
@@ -78,7 +78,7 @@ The scales, in knob order:
 11. In-sen
 12. Whole tone
 
-**Green screens: effects 1–4** (MODE tap, as Overcast)
+**Green screens: effects 1–4** (MODE tap, as Overcast). Chorus, reverb and master work on every lane. The delay works on the lanes you send to it: on the delay page, hold LOAD and turn POSITION, SIZE, DENSITY or TEXTURE to set how much of lane 1, 2, 3 or 4 goes into the delay (BLEND does the same for the audio input). While LOAD is held, the lights show the sends: green (brighter = more) for lanes in the delay, dim red for lanes kept out. The delay page's BLEND sets how loud the echoes come back; the sent lanes' dry sound stays as it is. Factory: the piano and the vibraphone (and the input) in the delay, the strings and the choir out of it.
 
 | Knob | 1 Delay | 2 Chorus | 3 Reverb | 4 Master |
 |---|---|---|---|---|
@@ -131,15 +131,15 @@ Effects: a dotted delay (1.5 ticks), a long plate at 42%, and a little chorus.
 
 - `generator.*`: clock, lanes, scales (`scales.h`), lock loop. `state.*`: panel state, factory sound, saved record (magic 0xd5; Overcast's is 0xb7).
 - `dsp/lane_engines.h` is generated from Overcast's `poly4/dsp/engines.h` by `tools/fork_engines.py`. It is the same DSP, with one voice per lane, the ensemble/rotary moved after the lane filter, and the Choir's formants on one channel. `dsp/lane_dx.h` is Overcast's DX7 engine for a lane. `dsp/mono_juno_filter.h` is Overcast's Juno filter on one channel.
-- `dsp/rain_processor.*`: lanes → input → Overcast's chorus, delay (1.0 s here), plate and master.
+- `dsp/rain_processor.*`: lanes + input → delay as a send (per-lane amounts; Overcast's tape delay run fully wet, 1.0 s here) → chorus → plate → global dry/wet → master.
 - **CPU governor:** past 85% load, the quietest lane fades out (4 ms).
 - **CPU estimate** (`test/cpu_estimate.py`, the same emulator model as Overcast):
-  - factory sound: 68%;
-  - four DX7 lanes: 70–72%;
+  - factory sound: 70%;
+  - four DX7 lanes: 73–75%;
   - worst case (four organ lanes with every effect heavy): 85%.
 
 Build: `rain/build.sh`. Tests, from `eurorack/`:
 
-- `bash rain/test/build_host.sh rain_test` (106 checks);
+- `bash rain/test/build_host.sh rain_test` (109 checks);
 - `bash rain/test/build_host.sh render`, then `build/rain_test/render out.wav --demo` (audition);
 - `bash rain/test/build_bench.sh && python3 rain/test/cpu_estimate.py $PWD/build/rain_bench/bench.elf`.

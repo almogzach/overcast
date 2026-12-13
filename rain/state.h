@@ -48,7 +48,7 @@ float ReleaseValue(float seconds);
 void DefaultState(State* s);
 
 const uint8_t kRecordMagic = 0xd5;   // Overcast's is 0xb7
-const uint8_t kRecordVersion = 1;
+const uint8_t kRecordVersion = 2;   // 2: delay sends per lane
 
 struct Record {
   uint8_t magic;

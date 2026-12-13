@@ -88,6 +88,13 @@ void DefaultState(State* s) {
   g[G_MASTER_FILTER] = 0.5f;
   g[G_TAPE] = 0.0f;
   g[G_GLOBAL_MIX] = 1.0f;
+  // The delay on the electric piano and the vibraphone (and the audio
+  // input); the strings and the choir stay out of it.
+  g[G_DELAY_SEND_1] = 1.0f;
+  g[G_DELAY_SEND_2] = 1.0f;
+  g[G_DELAY_SEND_3] = 0.0f;
+  g[G_DELAY_SEND_4] = 0.0f;
+  g[G_DELAY_SEND_INPUT] = 1.0f;
   s->lane_index = 0;
   s->fx_page = 0;
   s->screen = SCREEN_LANES;
@@ -123,8 +130,8 @@ void PackRecord(const State& s, Record* r) {
 }
 
 bool UnpackRecord(const Record& r, State* s) {
-  if (r.magic != kRecordMagic || r.version != kRecordVersion ||
-      r.screen > SCREEN_FX) {
+  if (r.magic != kRecordMagic || (r.version != kRecordVersion &&
+                                   r.version != 1) || r.screen > SCREEN_FX) {
     return false;
   }
   s->lane_index = r.lane_index & 3;
@@ -142,6 +149,14 @@ bool UnpackRecord(const Record& r, State* s) {
   }
   for (int g = 0; g < G_LAST; ++g) {
     s->global[g] = static_cast<float>(r.global[g]) / 255.0f;
+  }
+  if (r.version == 1) {
+    // Beta 1 saves had no delay sends: the factory ones.
+    State defaults;
+    DefaultState(&defaults);
+    for (int g = G_DELAY_SEND_1; g <= G_DELAY_SEND_INPUT; ++g) {
+      s->global[g] = defaults.global[g];
+    }
   }
   return true;
 }

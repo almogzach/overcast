@@ -246,6 +246,11 @@ static void TestRecord() {
   overcast.magic = 0xb7;  // Overcast's record
   overcast.version = 4;
   CHECK(!UnpackRecord(overcast, &t), "Overcast's record is ignored");
+  Record beta1 = r;
+  beta1.version = 1;
+  for (int g = G_DELAY_SEND_1; g <= G_DELAY_SEND_INPUT; ++g) beta1.global[g] = 0;
+  CHECK(UnpackRecord(beta1, &t) && t.global[G_DELAY_SEND_1] == 1.0f &&
+        t.global[G_DELAY_SEND_3] == 0.0f, "beta 1 save: factory delay sends");
 }
 
 static float Rms(const StereoFrame* f, size_t n) {
@@ -372,6 +377,46 @@ static void TestGovernor() {
   CHECK(processor.shed_count() == n, "normal load: nothing shed");
 }
 
+static float EchoEnergy(float send) {
+  static Processor processor;
+  processor.Init(delay_buffer, kDelayBytes, reverb_buffer, predelay_buffer,
+                 chorus_buffer, lane_buffers);
+  State s;
+  DefaultState(&s);
+  s.global[G_REVERB_MIX] = 0.0f;
+  s.global[G_CHORUS_MIX] = 0.0f;
+  s.global[G_DELAY_MIX] = 0.6f;
+  s.global[G_DELAY_FEEDBACK] = 0.5f;
+  s.global[G_DELAY_SEND_1] = send;
+  s.lane[0][LANE_RELEASE] = ReleaseValue(0.08f);
+  CalibrationData cal;
+  cal.pitch_offset = 66.67f;
+  cal.pitch_scale = -84.26f;
+  for (int i = 0; i < clouds::ADC_CHANNEL_LAST; ++i) cal.offset[i] = 0.505f;
+  Controls controls;
+  controls.Init(&cal, &s);
+  controls.SetDelayTime(300.0f, processor.max_delay());
+  ShortFrame in[kBlockSize], out[kBlockSize];
+  memset(in, 0, sizeof(in));
+  NoteEvent e = { true, 60.0f, 1.0f, 0.0f, 40 };
+  processor.NoteOn(0, e);
+  double energy = 0.0;
+  for (int b = 0; b < 1500; ++b) {
+    processor.Process(controls.processor_params(), in, out, kBlockSize, 0.45f);
+    if (b > 400) {
+      for (size_t n = 0; n < kBlockSize; ++n) energy += fabs(out[n].l) + fabs(out[n].r);
+    }
+  }
+  return static_cast<float>(energy);
+}
+
+static void TestDelaySends() {
+  float sent = EchoEnergy(1.0f);
+  float kept_out = EchoEnergy(0.0f);
+  CHECK(sent > 1000.0f && kept_out < 1.0f, "delay send: echoes only from sent lanes "
+        "(%.0f sent, %.1f not sent)", sent, kept_out);
+}
+
 static void SetKnob(RawInputs* raw, int knob, float value) {
   static const int kChannel[kNumKnobs] = {
     clouds::ADC_POSITION_POTENTIOMETER_CV, clouds::ADC_SIZE_POTENTIOMETER,
@@ -430,6 +475,24 @@ static void TestControls() {
   }
   CHECK(c.processor_params().lane[2].sound == SOUND_LAST - 1, "LOAD + BLEND: sound (%d)",
         c.processor_params().lane[2].sound);
+  // Delay page + LOAD: POSITION is lane 1's delay send.
+  s.screen = SCREEN_FX;
+  s.fx_page = 0;
+  s.load_held = true;
+  s.lane_index = 0;
+  for (int b = 0; b < 50; ++b) c.Process(raw);
+  float send = s.global[G_DELAY_SEND_1];
+  for (int b = 0; b < 300; ++b) {
+    SetKnob(&raw, KNOB_POSITION, 1.0f - b / 300.0f);
+    c.Process(raw);
+  }
+  SetKnob(&raw, KNOB_POSITION, 0.0f);
+  for (int b = 0; b < 200; ++b) c.Process(raw);
+  CHECK(send == 1.0f && s.global[G_DELAY_SEND_1] < 0.01f &&
+        c.processor_params().delay_send[0] < 0.01f,
+        "delay page + LOAD + POSITION: lane 1's delay send (%.2f)", s.global[G_DELAY_SEND_1]);
+  s.load_held = false;
+  s.screen = SCREEN_LANES;
   // TRIG: clock edges reach the generator two blocks later.
   raw.trigger_gate = true;
   c.Process(raw);
@@ -506,6 +569,7 @@ int main() {
   TestRecord();
   TestLane();
   TestGovernor();
+  TestDelaySends();
   TestControls();
   TestUi();
   printf("%d checks, %d failures\n", checks, failures);

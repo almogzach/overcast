@@ -140,6 +140,9 @@ int main(int argc, char** argv) {
   for (int i = 2; i < argc; ++i) {
     if (!strcmp(argv[i], "--clock") && i + 1 < argc) rig.clock_ms = static_cast<float>(atof(argv[++i]));
     if (!strcmp(argv[i], "--demo")) demo = true;
+    if (!strcmp(argv[i], "--delay-all")) {
+      for (int l = 0; l < kNumLanes; ++l) rig.state.global[G_DELAY_SEND_1 + l] = 1.0f;
+    }
     if (!strcmp(argv[i], "--set") && i + 1 < argc) {
       // l<lane>:<index>=value or g:<index>=value
       const char* s = argv[++i];

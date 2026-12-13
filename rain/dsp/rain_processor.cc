@@ -51,6 +51,7 @@ void Processor::Init(uint8_t* delay_buffer, size_t delay_buffer_size,
   shed_cooldown_ = 0;
   shed_count_ = 0;
   reverb_mix_ = 0.0f;
+  delay_return_ = 0.0f;
   global_mix_ = 1.0f;
   peak_ = 0.0f;
 }
@@ -75,40 +76,70 @@ void Processor::Process(const ProcessorParams& p, const ShortFrame* input,
     }
   }
 
-  // 1. Lanes (each with its own filter and envelopes).
-  for (size_t n = 0; n < size; ++n) {
-    buffer_[n].l = buffer_[n].r = 0.0f;
-  }
-  for (int l = 0; l < kNumLanes; ++l) {
-    lane_[l].Render(p.lane[l], buffer_, size);
-  }
-
-  // 2. External audio joins after the lanes.
+  // 1. Lanes (each with its own filter and envelopes) and the audio input,
+  // into the main bus and, as much as each one sends, the delay bus.
   const float kInputScale = 1.0f / 32768.0f;
   for (size_t n = 0; n < size; ++n) {
-    buffer_[n].l = buffer_[n].l * kLanesGain +
-        static_cast<float>(input[n].l) * kInputScale;
-    buffer_[n].r = buffer_[n].r * kLanesGain +
-        static_cast<float>(input[n].r) * kInputScale;
+    buffer_[n].l = buffer_[n].r = 0.0f;
+    delay_bus_[n].l = delay_bus_[n].r = 0.0f;
+  }
+  for (int l = 0; l < kNumLanes; ++l) {
+    float send = p.delay_send[l];
+    CONSTRAIN(send, 0.0f, 1.0f);
+    if (send <= 0.0f) {
+      lane_[l].Render(p.lane[l], buffer_, size);
+      continue;
+    }
+    for (size_t n = 0; n < size; ++n) lane_out_[n].l = lane_out_[n].r = 0.0f;
+    lane_[l].Render(p.lane[l], lane_out_, size);
+    for (size_t n = 0; n < size; ++n) {
+      buffer_[n].l += lane_out_[n].l;
+      buffer_[n].r += lane_out_[n].r;
+      delay_bus_[n].l += lane_out_[n].l * send;
+      delay_bus_[n].r += lane_out_[n].r * send;
+    }
+  }
+  float input_send = p.delay_send_input;
+  CONSTRAIN(input_send, 0.0f, 1.0f);
+  for (size_t n = 0; n < size; ++n) {
+    float in_l = static_cast<float>(input[n].l) * kInputScale;
+    float in_r = static_cast<float>(input[n].r) * kInputScale;
+    buffer_[n].l = buffer_[n].l * kLanesGain + in_l;
+    buffer_[n].r = buffer_[n].r * kLanesGain + in_r;
+    delay_bus_[n].l = delay_bus_[n].l * kLanesGain + in_l * input_send;
+    delay_bus_[n].r = delay_bus_[n].r * kLanesGain + in_r * input_send;
   }
   for (size_t n = 0; n < size; ++n) dry_[n] = buffer_[n];
 
-  // 3. Chorus.
-  chorus_.Process(p.chorus, buffer_, size);
-
-  // 4. Delay.
+  // 2. Delay, as a send: Overcast's tape delay, fully wet, on the delay bus;
+  // the echoes return at the DELAY page's BLEND (equal-power wet gain: the
+  // same echo level as Overcast's mix knob, the dry lanes untouched).
   DelayParams delay = p.delay;
   delay.freeze = p.freeze;
-  delay_.Process(delay, buffer_, size);
+  delay.mix = 1.0f;
+  delay_.Process(delay, delay_bus_, size);
+  float unused, return_end;
+  EqualPower(p.delay.mix, &unused, &return_end);
+  float return_gain = delay_return_;
+  float inverse_size = 1.0f / static_cast<float>(size);
+  float return_step = (return_end - delay_return_) * inverse_size;
+  delay_return_ = return_end;
+  for (size_t n = 0; n < size; ++n) {
+    return_gain += return_step;
+    buffer_[n].l += delay_bus_[n].l * return_gain;
+    buffer_[n].r += delay_bus_[n].r * return_gain;
+  }
 
-  // 5. Plate reverb (wet only), equal-power crossfade.
+  // 3. Chorus (every lane, and the echoes).
+  chorus_.Process(p.chorus, buffer_, size);
+
+  // 4. Plate reverb (wet only), equal-power crossfade.
   ReverbParams reverb = p.reverb;
   reverb.freeze = p.freeze;
   reverb_.Process(reverb, buffer_, wet_, size);
   float dry_gain, wet_gain, dry_end, wet_end;
   EqualPower(reverb_mix_, &dry_gain, &wet_gain);
   EqualPower(p.reverb_mix, &dry_end, &wet_end);
-  float inverse_size = 1.0f / static_cast<float>(size);
   float dry_step = (dry_end - dry_gain) * inverse_size;
   float wet_step = (wet_end - wet_gain) * inverse_size;
   reverb_mix_ = p.reverb_mix;
@@ -119,7 +150,7 @@ void Processor::Process(const ProcessorParams& p, const ShortFrame* input,
     buffer_[n].r = buffer_[n].r * dry_gain + wet_[n].r * wet_gain;
   }
 
-  // 6. Global dry/wet.
+  // 5. Global dry/wet: the dry lanes against the whole effects chain.
   float global = global_mix_;
   float global_step = (p.global_mix - global_mix_) * inverse_size;
   global_mix_ = p.global_mix;
@@ -129,10 +160,10 @@ void Processor::Process(const ProcessorParams& p, const ShortFrame* input,
     buffer_[n].r = dry_[n].r + (buffer_[n].r - dry_[n].r) * global;
   }
 
-  // 7. Master: width, volume, tape, DJ filter, limiter.
+  // 6. Master: width, volume, tape, DJ filter, limiter.
   master_.Process(p.master, buffer_, size);
 
-  // 8. Mute ramp (flash writes), level meter, output.
+  // 7. Mute ramp (flash writes), level meter, output.
   float level = output_level * 32767.0f;
   float mute_target = mute_ ? 0.0f : 1.0f;
   const float kMuteStep = 1.0f / (0.004f * kSampleRate);

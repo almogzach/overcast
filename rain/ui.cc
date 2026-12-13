@@ -259,6 +259,20 @@ void Ui::Paint(uint32_t now, const uint32_t* note_at, float cpu_load,
 
   switch (state_->screen) {
     case SCREEN_FX:
+      if (state_->load_held && (state_->fx_page & 3) == 0) {
+        // Delay sends: each lane's light, as bright as its send (dim red
+        // when the lane stays out of the delay).
+        for (int l = 0; l < kNumLanes; ++l) {
+          float send = state_->global[G_DELAY_SEND_1 + l];
+          if (send > 0.02f) {
+            SetColor(frame, l, 0, static_cast<uint8_t>(
+                static_cast<float>(normal) * (0.15f + 0.85f * send)));
+          } else {
+            SetColor(frame, l, 2, normal / 6);
+          }
+        }
+        return;
+      }
       SetColor(frame, state_->fx_page & 3, 0, normal);
       return;
     case SCREEN_GENERATOR:

@@ -1,10 +1,11 @@
 // Rain — complete signal chain (MIT License).
 //
-// four lanes -> + external audio in -> chorus -> delay -> plate reverb
-// (equal-power mix) -> global dry/wet against the dry lanes -> master (width,
-// volume, tape, DJ filter, limiter) -> codec. The effects and the master are
-// Overcast's (poly4/dsp), unchanged; this file follows poly4/dsp/processor.cc
-// with the lanes in place of the chord synth.
+// four lanes + external audio in -> delay (a send: each lane chooses how
+// much goes in; the echoes return on the DELAY page's BLEND) -> chorus ->
+// plate reverb (equal-power mix) -> global dry/wet against the dry lanes ->
+// master (width, volume, tape, DJ filter, limiter) -> codec. The effects and
+// the master are Overcast's (poly4/dsp), unchanged; this file follows
+// poly4/dsp/processor.cc with the lanes in place of the chord synth.
 
 #ifndef RAIN_DSP_RAIN_PROCESSOR_H_
 #define RAIN_DSP_RAIN_PROCESSOR_H_
@@ -27,6 +28,9 @@ struct ShortFrame {
 
 struct ProcessorParams {
   LaneSoundParams lane[kNumLanes];
+  // How much of each lane, and of the audio input, goes into the delay.
+  float delay_send[kNumLanes];
+  float delay_send_input;
   poly4::ChorusParams chorus;
   poly4::DelayParams delay;
   poly4::ReverbParams reverb;
@@ -83,6 +87,9 @@ class Processor {
   float peak_;
 
   StereoFrame buffer_[kBlockSize];
+  StereoFrame lane_out_[kBlockSize];
+  StereoFrame delay_bus_[kBlockSize];
+  float delay_return_;
   StereoFrame dry_[kBlockSize];
   StereoFrame wet_[kBlockSize];
 

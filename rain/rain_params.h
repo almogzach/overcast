@@ -95,6 +95,13 @@ enum GlobalParam {
   G_MASTER_FILTER,  // DJ filter: LP left, HP right, off at noon
   G_TAPE,
   G_GLOBAL_MIX,
+  // Delay page, LOAD held: how much of each lane (and of the audio input)
+  // goes into the delay. Chorus, reverb and master take every lane.
+  G_DELAY_SEND_1,
+  G_DELAY_SEND_2,
+  G_DELAY_SEND_3,
+  G_DELAY_SEND_4,
+  G_DELAY_SEND_INPUT,
   G_LAST
 };
 
@@ -123,6 +130,7 @@ enum Layer {
   LAYER_FX_2,
   LAYER_FX_3,
   LAYER_FX_4,
+  LAYER_DELAY_SENDS,   // delay page + LOAD held
   LAYER_LAST
 };
 
@@ -161,6 +169,9 @@ inline int LayerParam(int layer, int knob) {
     { kGlobalBase + G_VOLUME, kGlobalBase + G_WIDTH,
       kGlobalBase + G_MASTER_FILTER, kGlobalBase + G_TAPE,
       kGlobalBase + G_GLOBAL_MIX },
+    { kGlobalBase + G_DELAY_SEND_1, kGlobalBase + G_DELAY_SEND_2,
+      kGlobalBase + G_DELAY_SEND_3, kGlobalBase + G_DELAY_SEND_4,
+      kGlobalBase + G_DELAY_SEND_INPUT },
   };
   return kMap[layer][knob];
 }

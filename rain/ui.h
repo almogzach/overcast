@@ -3,6 +3,7 @@
 //  LOAD tap             back to the lanes (orange), then next lane
 //  LOAD held + knob     lane: rate, register, attack, release, sound
 //                       generator: tempo, dynamics, gate, scatter, filter env
+//                       delay page: delay send of lanes 1-4, audio input
 //  MODE tap             lanes -> generator (red) -> FX pages 1-4 (green)
 //                       -> generator ...
 //  MODE hold 1.5 s      PITCH in octaves on/off
@@ -14,7 +15,9 @@
 //
 // LEDs: orange screens show the lane (steady orange); each lane's LED
 // flashes green on its notes. The red screen glows dim red, each LED
-// flashing red on its lane's notes. Green screens: one green light per page.
+// flashing red on its lane's notes. Green screens: one green light per page;
+// LOAD held on the delay page shows the delay sends (green = in the delay,
+// brighter = more; dim red = out of it).
 // A stepped knob (scale, length, rate, register, sound, delay note, chorus
 // mode, tempo ratio) shows its step for a moment: LED = step 1-4 of the
 // group, green for 1-4, orange 5-8, red 9-12. FREEZE LED: the loop is held,
