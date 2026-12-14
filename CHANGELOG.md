@@ -2,6 +2,13 @@
 
 Overcast was called Poly-4 up to v0.8.
 
+
+## v1.1 beta 1
+
+- **Dual boot with Rain:** Overcast and Rain for Clouds can live on the module together (the dual-boot WAV is built in the Rain repository). Hold MODE + LOAD for 3 s to switch; the lights fill red, then Rain starts. The module starts the firmware used last; hold MODE + LOAD at power-on to start the other.
+- New boot stub in sector 2 (reads the boot record in sector 9, falls back to whichever firmware is there). On a module with Overcast alone nothing changes.
+- The firmware image must now end before sector 6 (Rain's slot).
+
 ## v1.0
 
 - **DX7 engine:** four 6-operator FM voices from Plaits; TIMBRE picks one of 32 voices, CHARACTER sets brightness. Three Plaits banks plus two new ones: **orchestra** (cellos, strings, horns, brass) and **keys** (Plaits' keys plus classic DX7 electric pianos). Room for three user banks.
