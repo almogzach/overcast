@@ -14,6 +14,7 @@
 #include "clouds/drivers/system.h"
 #include "clouds/drivers/version.h"
 
+#include "poly4/boot_select.h"
 #include "poly4/config.h"
 #include "poly4/controls.h"
 #include "poly4/dsp/processor.h"
@@ -163,6 +164,12 @@ void Init() {
   ui.Init(settings.mutable_state(), &controls, config, load_held, mode_held,
           boot, 0);
 
+  // Dual boot (v1.1): if MODE + LOAD at power-on picked this firmware, make
+  // the choice stick; tell the UI whether Rain is there to switch to.
+  poly4::RecordOwnBootSlot();
+  ui.set_other_firmware(
+      poly4::BootSlotValid(poly4::OtherBootSlot(poly4::OwnBootSlot())), 2);
+
   // Codec master/slave depends on the hardware revision (as in stock Clouds).
   if (!codec.Init(!version.revised(), 32000)) {
     ui.Panic(0);
@@ -182,7 +189,12 @@ int main(void) {
       // erase/program stalls the CPU, then write, then unmute.
       processor.set_mute(true);
       system_clock.Delay(10);
-      if (request == poly4::UI_REQUEST_SAVE_CALIBRATION) {
+      if (request == poly4::UI_REQUEST_SWITCH_FIRMWARE) {
+        // Show the other firmware's colour for a moment, then restart into
+        // it (only returns if it is gone).
+        system_clock.Delay(300);
+        poly4::SwitchToOtherFirmware();
+      } else if (request == poly4::UI_REQUEST_SAVE_CALIBRATION) {
         settings.SaveCalibration();
       } else {
         settings.SaveState();

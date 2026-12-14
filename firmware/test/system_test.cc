@@ -1028,6 +1028,61 @@ static void TestButtonsAndGates(Module* m) {
   CHECK(values_ok, "parameter values survive save/load (8-bit)");
 }
 
+// v1.1 dual boot: MODE + LOAD held 3 s asks main() to start the other
+// firmware (Rain), with the lights filling red; nothing else fires.
+static void TestDualBootSwitch(Module* m) {
+  printf("[dual boot: MODE + LOAD]\n");
+  Boot(m, false, false);
+  m->ui.set_other_firmware(true, 2);
+  Step(m, 1200);
+  int slot_before = m->state.slot;
+  bool fx_before = m->state.fx_mode;
+  m->button[SWITCH_MODE] = true; Step(m, 40);
+  m->button[SWITCH_LOAD] = true; Step(m, 1000);
+  bool red_fill = m->frame.red[0] == 255 && m->frame.red[1] == 255 &&
+      m->frame.green[0] == 0 && m->frame.red[3] == 0;
+  CHECK(red_fill, "after 1 s: lights 1-2 red (Rain), filling");
+  CHECK(!m->state.load_held, "LOAD's second layer is off during the combo");
+  Step(m, 700);
+  CHECK(!m->state.octave_lock, "MODE held past 1.5 s: no octave lock");
+  CHECK(m->ui.TakeRequest() == UI_REQUEST_NONE, "no request before 3 s");
+  Step(m, 1400);
+  CHECK(m->ui.TakeRequest() == UI_REQUEST_SWITCH_FIRMWARE, "3 s: switch requested");
+  bool all_red = true;
+  for (int i = 0; i < 4; ++i) {
+    all_red = all_red && m->frame.red[i] == 255 && m->frame.green[i] == 0;
+  }
+  CHECK(all_red, "all four lights red while Rain starts");
+  m->button[SWITCH_MODE] = false; m->button[SWITCH_LOAD] = false; Step(m, 50);
+  CHECK(m->state.slot == slot_before && m->state.fx_mode == fx_before &&
+        !m->state.octave_lock, "no tap or long press fired");
+
+  // Released early: nothing happens.
+  Boot(m, false, false);
+  m->ui.set_other_firmware(true, 2);
+  Step(m, 1200);
+  m->button[SWITCH_LOAD] = true; Step(m, 30);
+  m->button[SWITCH_MODE] = true; Step(m, 2000);
+  m->button[SWITCH_MODE] = false; Step(m, 2000);
+  m->button[SWITCH_LOAD] = false; Step(m, 50);
+  CHECK(m->ui.TakeRequest() == UI_REQUEST_NONE && m->state.slot == 0 &&
+        !m->state.fx_mode, "released after 2 s: no switch, no tap");
+
+  // No other firmware: two red blinks, no request.
+  Boot(m, false, false);
+  m->ui.set_other_firmware(false, 2);
+  Step(m, 1200);
+  m->button[SWITCH_MODE] = true; m->button[SWITCH_LOAD] = true; Step(m, 1500);
+  CHECK(m->frame.red[1] == 0 && m->frame.red[2] == 0,
+        "no Rain: the lights do not fill");
+  Step(m, 1600);
+  CHECK(m->ui.TakeRequest() == UI_REQUEST_NONE, "no Rain: nothing requested");
+  bool blink_red = m->frame.red[0] == 255 && m->frame.red[3] == 255 &&
+      m->frame.green[0] == 0;
+  CHECK(blink_red, "no Rain: red blink");
+  m->button[SWITCH_MODE] = false; m->button[SWITCH_LOAD] = false; Step(m, 50);
+}
+
 static void TestCalibration(Module* m) {
   printf("[calibration: power-on + LOAD, C1 then C3, chord CV via mult]\n");
   Boot(m, true, false);
@@ -1431,6 +1486,7 @@ int main() {
   TestImageCheck();
   TestClock(&m);
   TestButtonsAndGates(&m);
+  TestDualBootSwitch(&m);
   TestCalibration(&m);
   TestFreezeAndDelay();
   TestDx(&m);

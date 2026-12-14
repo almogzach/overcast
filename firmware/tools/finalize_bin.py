@@ -6,7 +6,7 @@
 # Locates the config block (symbol kFlashConfig, expected at 0x08008200),
 # checks magic/version/size, writes the CRC32 (zlib) of the first 520 bytes
 # into the crc field, then checks the vector table and that the image stays
-# below the first sample-memory sector (0x08080000). Finally appends the
+# below slot B of the dual boot (0x08040000, sector 6). Finally appends the
 # image footer (magic, length, CRC32 of the image without the config block,
 # ~CRC32) that the firmware verifies at every boot.
 import struct
@@ -18,7 +18,7 @@ APP_BASE = 0x08008000
 CONFIG_ADDRESS = 0x08008200
 CONFIG_SIZE = 640
 CONFIG_MAGIC = 0x46433450
-APP_LIMIT = 0x08080000
+APP_LIMIT = 0x08040000  # v1.1: slot B (Rain, dual boot) starts at sector 6
 REAL_VECTORS = 0x0800C000  # sector 3
 IMAGE_MAGIC = 0x4d493450
 
@@ -81,7 +81,7 @@ def main():
   image += struct.pack('<IIII', IMAGE_MAGIC, len(image), image_crc,
                        image_crc ^ 0xffffffff)
   if APP_BASE + len(image) > APP_LIMIT:
-    sys.exit('image too large: overlaps sample-memory sectors')
+    sys.exit('image too large: overlaps slot B (sector 6, dual boot)')
 
   open(dst, 'wb').write(image)
   print('config block @0x%08x v%d crc %08x; image %d bytes (footer crc %08x);'

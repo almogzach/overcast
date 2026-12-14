@@ -24,6 +24,11 @@ void UiLogic::Init(PanelState* state, Controls* controls, const Config* config,
   feedback_ = FEEDBACK_NONE;
   feedback_on_ = false;
   feedback_at_ = 0;
+  switch_combo_ = false;
+  switch_combo_at_ = now;
+  switching_ = false;
+  other_firmware_ = false;
+  other_group_ = 2;
   if (load_held_at_boot) {
     mode_ = UI_MODE_CALIBRATION_1;
     was_pressed_[SWITCH_LOAD] = true;
@@ -74,9 +79,26 @@ void UiLogic::Tick(uint32_t now, const bool* pressed) {
       }
     }
   }
+  // Dual boot: MODE + LOAD held for 3 s starts the other firmware.
+  if (switch_combo_) {
+    if (!pressed[SWITCH_MODE] || !pressed[SWITCH_LOAD] ||
+        mode_ != UI_MODE_NORMAL) {
+      switch_combo_ = false;
+    } else if (now - switch_combo_at_ >= kSwitchHold) {
+      switch_combo_ = false;
+      if (other_firmware_) {
+        switching_ = true;
+        request_ = UI_REQUEST_SWITCH_FIRMWARE;
+      } else {
+        feedback_ = FEEDBACK_NO_OTHER_FIRMWARE;
+        feedback_at_ = now;
+      }
+    }
+  }
   // Shift layers follow the buttons directly (normal mode only).
   bool normal = mode_ == UI_MODE_NORMAL;
-  state_->load_held = normal && pressed[SWITCH_LOAD] && was_pressed_[SWITCH_LOAD];
+  state_->load_held = normal && !switch_combo_ && !switching_ &&
+      pressed[SWITCH_LOAD] && was_pressed_[SWITCH_LOAD];
 }
 
 void UiLogic::OnPress(int i, uint32_t now) {
@@ -89,6 +111,15 @@ void UiLogic::OnPress(int i, uint32_t now) {
     request_ = UI_REQUEST_SAVE_STATE;
     feedback_ = FEEDBACK_SAVE;
     feedback_at_ = now;
+  }
+  // MODE + LOAD (either order): hold 3 s to start the other firmware. Both
+  // buttons are consumed, so neither taps nor long-presses fire.
+  bool switch_combo = (i == SWITCH_MODE && was_pressed_[SWITCH_LOAD]) ||
+      (i == SWITCH_LOAD && was_pressed_[SWITCH_MODE]);
+  if (switch_combo) {
+    consumed_[SWITCH_MODE] = consumed_[SWITCH_LOAD] = true;
+    switch_combo_ = true;
+    switch_combo_at_ = now;
   }
 }
 
@@ -225,6 +256,28 @@ void UiLogic::Paint(uint32_t now, float peak, float cpu_load,
 
   // FREEZE LED: reverse delay on, or effects frozen by the jack.
   frame->freeze = state_->reverse || state_->freeze;
+
+  // 0. Dual boot: the lights fill in the other firmware's colour while MODE
+  //    + LOAD are held (one light per 3/4 s), then stay lit while it starts.
+  //    With no other firmware: two red blinks after the 3 s.
+  if (switching_) {
+    for (int i = 0; i < 4; ++i) SetColor(frame, i, other_group_, 255);
+    frame->freeze = false;
+    return;
+  }
+  if (switch_combo_ && other_firmware_ &&
+      now - switch_combo_at_ >= kSwitchShowDelay) {
+    uint32_t lit = (now - switch_combo_at_) * 4 / kSwitchHold;
+    for (uint32_t i = 0; i <= lit && i < 4; ++i) {
+      SetColor(frame, i, other_group_, 255);
+    }
+    return;
+  }
+  if (feedback_ == FEEDBACK_NO_OTHER_FIRMWARE && now - feedback_at_ < 800) {
+    bool on = ((now - feedback_at_) / 200) % 2 == 0;
+    for (int i = 0; i < 4; ++i) SetColor(frame, i, 2, on ? 255 : 0);
+    return;
+  }
 
   // 1. Save confirmation: orange x4 over 1 s.
   if (feedback_ == FEEDBACK_SAVE && now - feedback_at_ < 1000) {

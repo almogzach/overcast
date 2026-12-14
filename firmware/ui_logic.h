@@ -63,14 +63,16 @@ enum BootStatus {
 enum UiRequest {
   UI_REQUEST_NONE,
   UI_REQUEST_SAVE_STATE,
-  UI_REQUEST_SAVE_CALIBRATION
+  UI_REQUEST_SAVE_CALIBRATION,
+  UI_REQUEST_SWITCH_FIRMWARE  // v1.1: dual boot, MODE + LOAD held 3 s
 };
 
 enum Feedback {
   FEEDBACK_NONE,
   FEEDBACK_OCTAVE_LOCK,
   FEEDBACK_DRONE,
-  FEEDBACK_SAVE
+  FEEDBACK_SAVE,
+  FEEDBACK_NO_OTHER_FIRMWARE
 };
 
 struct LedFrame {
@@ -88,6 +90,8 @@ const uint32_t kSplashTime = 1100;
 const uint32_t kImageErrorTime = 3000;
 const uint32_t kTableShowTime = 1200;
 const float kShiftTravel = 0.02f;  // knob travel that counts as "turned"
+const uint32_t kSwitchHold = 3000;      // MODE + LOAD: start the other firmware
+const uint32_t kSwitchShowDelay = 300;  // before the lights start filling
 
 class UiLogic {
  public:
@@ -106,6 +110,12 @@ class UiLogic {
     return r;
   }
   inline UiMode mode() const { return mode_; }
+  // Dual boot: whether the other firmware is there, and its colour group
+  // (0 green, 1 orange, 2 red) for the MODE + LOAD fill.
+  inline void set_other_firmware(bool present, int group) {
+    other_firmware_ = present;
+    other_group_ = group;
+  }
   inline void Panic(uint32_t now) {
     mode_ = UI_MODE_PANIC;
     mode_until_ = now + 2000;
@@ -135,6 +145,12 @@ class UiLogic {
   Feedback feedback_;
   bool feedback_on_;
   uint32_t feedback_at_;
+
+  bool switch_combo_;      // MODE + LOAD held together
+  uint32_t switch_combo_at_;
+  bool switching_;         // the other firmware is about to start
+  bool other_firmware_;
+  int other_group_;
 
   DISALLOW_COPY_AND_ASSIGN(UiLogic);
 };
