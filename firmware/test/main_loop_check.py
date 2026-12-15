@@ -3,10 +3,10 @@
 #
 #   python3 poly4/test/main_loop_check.py build/poly4/poly4.elf
 #
-# The main loop polls requests that the 1 kHz SysTick sets (save, load a
-# preset, calibration). If the compiler may assume nothing else changes them,
+# The main loop polls requests that the 1 kHz SysTick sets (save,
+# calibration). If the compiler may assume nothing else changes them,
 # it reads them once and turns the idle path into a branch to itself: the
-# module plays, but nothing is ever saved or loaded (v0.9-v1.0). This fails
+# module plays, but nothing is ever saved (v0.9-v1.0). This fails
 # if main() contains a branch to its own address.
 
 import re
