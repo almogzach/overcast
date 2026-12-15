@@ -65,7 +65,7 @@ class Processor {
   TapeDelay delay_;
   PlateReverb reverb_;
   Master master_;
-  bool mute_;
+  volatile bool mute_;  // set by the main loop, read by the audio interrupt
   float mute_gain_;
   float reverb_mix_;
   float global_mix_;

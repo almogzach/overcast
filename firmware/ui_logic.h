@@ -123,7 +123,9 @@ class UiLogic {
   uint32_t mode_until_;
   uint32_t boot_time_;
   BootStatus boot_;
-  UiRequest request_;
+  // Set by the 1 kHz SysTick, polled by the main loop: volatile, or the
+  // compiler reads it once and main() never sees a save (v0.9-v1.0).
+  volatile UiRequest request_;
 
   bool was_pressed_[SWITCH_LAST];
   bool consumed_[SWITCH_LAST];

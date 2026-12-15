@@ -2,6 +2,11 @@
 
 Overcast was called Poly-4 up to v0.8.
 
+
+## v1.0.1
+
+- **Fixed: saving did nothing on the module** (v0.9–v1.0). The main loop read the panel's requests once and never again, so FREEZE + LOAD (save) and the V/OCT calibration save were ignored; everything else played normally. `firmware/test/main_loop_check.py` checks a build for this.
+
 ## v1.0
 
 - **DX7 engine:** four 6-operator FM voices from Plaits; TIMBRE picks one of 32 voices, CHARACTER sets brightness. Three Plaits banks plus two new ones: **orchestra** (cellos, strings, horns, brass) and **keys** (Plaits' keys plus classic DX7 electric pianos). Room for three user banks.
